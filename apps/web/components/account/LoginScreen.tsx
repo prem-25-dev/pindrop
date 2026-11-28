@@ -68,7 +68,7 @@ export function LoginScreen() {
         <p className="mt-2 max-w-xs font-bold text-[var(--ink-2)]">Sign in to keep your stamps, coins, items and stats on every device. Everything you have on this device comes with you.</p>
       </div>
 
-      <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="clay p-6 sm:p-7" data-elev="3" style={{ borderRadius: 'var(--radius-lg)' }}>
+      <motion.section initial={false} animate={{ opacity: 1, y: 0 }} className="clay p-6 sm:p-7" data-elev="3" style={{ borderRadius: 'var(--radius-lg)' }}>
         <div className="clay-well mb-5 grid grid-cols-2 gap-1 rounded-full p-1" role="tablist" aria-label="Sign in or create an account">
           {(['in', 'up'] as const).map((m) => (
             <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={`clay-focus rounded-full py-2 text-sm font-black ${mode === m ? 'clay' : 'text-[var(--ink-2)]'}`} data-elev={mode === m ? '2' : undefined}>

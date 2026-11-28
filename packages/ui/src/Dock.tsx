@@ -43,7 +43,7 @@ function DockIcon({
         onHoverEnd={() => setHover(false)}
       >
         <Link href={item.href} aria-label={item.label} aria-current={active ? 'page' : undefined} className="clay-focus absolute inset-0 rounded-[28%]">
-          <motion.div whileTap={{ scale: 0.86, y: 3 }} transition={{ type: 'spring', stiffness: 600, damping: 18 }} className="absolute inset-0 [&>svg]:h-full [&>svg]:w-full">
+          <motion.div whileTap={{ scale: 0.86, y: 3 }} transition={{ type: 'spring', stiffness: 600, damping: 18 }} className="absolute inset-0 [&>*]:h-full [&>*]:w-full">
             {item.icon}
           </motion.div>
         </Link>

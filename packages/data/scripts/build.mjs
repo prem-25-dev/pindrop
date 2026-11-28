@@ -293,6 +293,27 @@ for (const c of countries) {
   }
 }
 
+// small raster thumbnails of the 4:3 flags (152×114, twice the ribbon size). SVG flags are
+// drawn on the browser's main thread, so long lists of flags (the home ribbon) use these instead.
+const THUMBS_OUT = path.join(FLAGS_OUT, 'thumb');
+fs.mkdirSync(THUMBS_OUT, { recursive: true });
+let thumbs = 0;
+try {
+  const { default: sharp } = await import('sharp');
+  await Promise.all(
+    countries.map(async (c) => {
+      const src = path.join(FLAGS_SRC, `${c.code.toLowerCase()}.svg`);
+      const out = path.join(THUMBS_OUT, `${c.code.toLowerCase()}.webp`);
+      if (!fs.existsSync(src)) return;
+      await sharp(src, { density: 144 }).resize(152, 114, { fit: 'fill' }).webp({ quality: 82 }).toFile(out);
+      thumbs++;
+    }),
+  );
+} catch (e) {
+  problems.push(`flag thumbnails: ${e.message}`);
+}
+console.log(`[flags] ${thumbs} thumbnails`);
+
 const kb = (f) => `${Math.round(fs.statSync(path.join(OUT, f)).size / 1024)} KB`;
 console.log(`[data ${VERSION}] countries ${countries.length} (UN-195: ${un}) ${kb('countries.json')} · shapes ${topo.objects.countries.geometries.length} ${kb('world.topo.json')} · flags ${copied}`);
 if (problems.length) { console.error('PROBLEMS:\n  ' + problems.join('\n  ')); process.exitCode = 1; }

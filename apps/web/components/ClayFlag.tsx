@@ -11,7 +11,10 @@ const BORDERED: Record<string, { x: number; y: number; color: string }> = {
   lk: { x: 4.17, y: 5.56, color: '#ffb700' },
   mv: { x: 18.75, y: 25, color: '#d21034' },
 };
-const codeOf = (src: string) => src.match(/\/([a-z-]+)\.svg/)?.[1] ?? '';
+const codeOf = (src: string) => src.match(/\/([a-z-]+)\.(?:svg|webp)/)?.[1] ?? '';
+
+/** the small raster version of a 4:3 flag, for long lists (SVG flags are drawn on the main thread) */
+export const flagThumb = (code: string) => `/flags/thumb/${code.toLowerCase()}.webp`;
 
 /**
  * A flag pressed out of clay: rounded corners, a soft gloss from the top left,
@@ -54,7 +57,7 @@ export function ClayFlag({
   const body: ReactNode = (
     <>
       <div className="absolute inset-0 overflow-hidden" style={{ borderRadius: 'inherit' }}>
-        <img src={src} alt={alt} loading={loading} className="block h-full w-full object-cover" draggable={false} />
+        <img src={src} alt={alt} loading={loading} decoding="async" className="block h-full w-full object-cover" draggable={false} />
         {border && (
           // a rounded window over the inner panel; its shadow repaints the border colour around it
           <span

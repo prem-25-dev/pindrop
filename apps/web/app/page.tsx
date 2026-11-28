@@ -23,7 +23,7 @@ export default function Home() {
       <section className="grid items-center gap-10 pt-2 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:pt-6">
         <div>
           <p className="pill-accent inline-flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-xs font-extrabold uppercase tracking-wider">
-            <span className="h-6 w-6 [&>svg]:h-full [&>svg]:w-full">
+            <span className="h-6 w-6 [&>*]:h-full [&>*]:w-full">
               <ClayIcon name="explore" size={24} />
             </span>
             195 countries, every flag, one map
@@ -54,7 +54,7 @@ export default function Home() {
               className="clay clay-interactive clay-focus inline-flex h-14 items-center gap-2.5 rounded-full pl-2 pr-6 text-base font-extrabold"
               data-elev="1"
             >
-              <span className="h-10 w-10 [&>svg]:h-full [&>svg]:w-full">
+              <span className="h-10 w-10 [&>*]:h-full [&>*]:w-full">
                 <ClayIcon name="party" size={40} />
               </span>
               Start a party
@@ -84,7 +84,7 @@ export default function Home() {
       <FlagRibbon />
 
       {/* ---------- start here ---------- */}
-      <section aria-labelledby="start" className="space-y-5">
+      <section aria-labelledby="start" className="cv-auto space-y-5" style={{ containIntrinsicSize: 'auto 620px' }}>
         <SectionTitle id="start" title="Start here" sub="Wander the map, or bring your friends." />
         <div className="grid gap-5 md:grid-cols-2">
           <ModeCard mode={byId.explore} size="lg" index={0} />
@@ -93,7 +93,7 @@ export default function Home() {
       </section>
 
       {/* ---------- games ---------- */}
-      <section aria-labelledby="games" className="space-y-5">
+      <section aria-labelledby="games" className="cv-auto space-y-5" style={{ containIntrinsicSize: 'auto 1100px' }}>
         <SectionTitle id="games" title="Games" sub="Play solo, against bots, or live with friends in a Party Room, at Tourist, Navigator or Cartographer level." href="/play" />
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {games.map((m, i) => (
@@ -103,7 +103,7 @@ export default function Home() {
       </section>
 
       {/* ---------- later ---------- */}
-      <section aria-labelledby="later" className="space-y-5">
+      <section aria-labelledby="later" className="cv-auto space-y-5" style={{ containIntrinsicSize: 'auto 700px' }}>
         <SectionTitle id="later" title="Coming later" sub="Already designed, landing after launch." />
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {later.map((m, i) => (

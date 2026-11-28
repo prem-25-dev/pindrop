@@ -17,7 +17,7 @@ export function TabBar({ items, activeId, Link }: { items: DockItem[]; activeId?
               {active && (
                 <motion.span layoutId="tab-active" className="clay absolute inset-0 rounded-2xl" data-elev="1" transition={{ type: 'spring', stiffness: 500, damping: 34 }} />
               )}
-              <motion.span whileTap={{ scale: 0.85 }} className="relative h-9 w-9 [&>svg]:h-full [&>svg]:w-full">
+              <motion.span whileTap={{ scale: 0.85 }} className="relative h-9 w-9 [&>*]:h-full [&>*]:w-full">
                 {it.icon}
               </motion.span>
               <span className={`relative text-[10px] font-bold ${active ? 'text-[var(--ink)]' : 'text-[var(--ink-3)]'}`}>{it.label}</span>

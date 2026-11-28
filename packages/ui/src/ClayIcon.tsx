@@ -551,13 +551,49 @@ function BareGear({ u }: { u: U }) {
   );
 }
 
+/** where the pre-rendered icons live (apps/web/public/clay-icons, made by `npm run icons -w @pinpoint/web`) */
+export const CLAY_ICON_BASE = '/clay-icons';
+
 export function ClayIcon({
-  name, size = 56, className = '', title, variant = 'tile', bare,
-}: { name: ClayIconName; size?: number; className?: string; title?: string; variant?: ClayIconVariant; /** @deprecated use variant="bare" */ bare?: boolean; role?: ClayRole }) {
+  name, size = 56, className = '', title, variant = 'tile', bare, vector = false,
+}: {
+  name: ClayIconName;
+  size?: number;
+  className?: string;
+  title?: string;
+  variant?: ClayIconVariant;
+  /** @deprecated use variant="bare" */ bare?: boolean;
+  role?: ClayRole;
+  /**
+   * Draw the vector original instead of the pre-rendered image. The images exist because a page
+   * of these (several gradients and soft blurs each) is slow to paint; the vector is used to make them.
+   */
+  vector?: boolean;
+}) {
   const raw = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const u: U = (k) => `ci${raw}${k}`;
   const v: ClayIconVariant = bare ? 'bare' : variant;
   const icon = ICONS[name];
+
+  // the gear follows the theme colours, so it stays a vector; everything else is a picture
+  if (!vector && v !== 'bare') {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={`${CLAY_ICON_BASE}/${name}-${v}.webp`}
+        width={size}
+        height={size}
+        alt={title ?? ''}
+        aria-hidden={title ? undefined : true}
+        role={title ? 'img' : undefined}
+        decoding="async"
+        draggable={false}
+        loading={v === 'object' ? 'lazy' : undefined}
+        className={className}
+        style={{ display: 'block', overflow: 'visible', filter: v === 'tile' ? `drop-shadow(0 ${size * 0.06}px ${size * 0.08}px rgba(20,10,40,.28))` : undefined }}
+      />
+    );
+  }
 
   return (
     <svg

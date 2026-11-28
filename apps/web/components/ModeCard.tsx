@@ -68,14 +68,16 @@ export function ModeCard({ mode, size = 'md', index = 0 }: { mode: Mode; size?: 
         {/* the illustration */}
         <motion.div
           aria-hidden
-          className={`pointer-events-none absolute ${big ? '-right-3 -top-5 h-[170px] w-[170px] sm:h-[230px] sm:w-[230px]' : '-right-3 -top-4 h-[148px] w-[148px]'} [&>svg]:h-full [&>svg]:w-full`}
+          className={`pointer-events-none absolute ${big ? '-right-3 -top-5 h-[170px] w-[170px] sm:h-[230px] sm:w-[230px]' : '-right-3 -top-4 h-[148px] w-[148px]'} [&>*]:h-full [&>*]:w-full`}
           style={{ filter: `drop-shadow(0 18px 22px ${deep}aa)` }}
           initial={false}
           whileHover={reduce ? undefined : { rotate: -6, scale: 1.06 }}
-          animate={reduce ? undefined : { y: [0, -5, 0] }}
-          transition={{ y: { duration: 4 + (index % 3), repeat: Infinity, ease: 'easeInOut' }, default: { type: 'spring', stiffness: 260, damping: 14 } }}
+          transition={{ type: 'spring', stiffness: 260, damping: 14 }}
         >
-          <ClayIcon name={mode.icon} size={big ? 230 : 148} variant="object" />
+          {/* the bob runs on the compositor (CSS), not as a script every frame */}
+          <div className="card-float h-full w-full [&>*]:h-full [&>*]:w-full" style={{ animationDuration: `${4 + (index % 3)}s` }}>
+            <ClayIcon name={mode.icon} size={big ? 230 : 148} variant="object" />
+          </div>
         </motion.div>
 
         {/* text + play */}

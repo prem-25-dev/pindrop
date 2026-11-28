@@ -38,8 +38,10 @@ body { overflow-x: clip; }
 @keyframes ribbon-right { from { transform: translateX(-50%); } to { transform: translateX(0); } }
 .ribbon-left { animation: ribbon-left 90s linear infinite; }
 .ribbon-right { animation: ribbon-right 100s linear infinite; }
+@keyframes card-float { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -5px, 0); } }
+.card-float { animation: card-float 4s ease-in-out infinite; will-change: transform; }
 @media (prefers-reduced-motion: reduce) {
-  .ribbon-left, .ribbon-right { animation: none; }
+  .ribbon-left, .ribbon-right, .card-float { animation: none; }
 }
 
 /* cmdk palette items */
@@ -55,3 +57,7 @@ body { overflow-x: clip; }
   text-transform: uppercase;
   color: var(--ink-3);
 }
+
+/* Below-the-fold sections are laid out and painted only when they come near the screen.
+   The clay look (layered soft shadows) is costly to draw, so this keeps the first paint light. */
+.cv-auto { content-visibility: auto; }

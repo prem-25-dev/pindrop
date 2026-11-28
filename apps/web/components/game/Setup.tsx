@@ -35,7 +35,7 @@ export function Setup({
     <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="mx-auto max-w-2xl">
       <div className="clay p-6 sm:p-8" data-elev="3" style={{ borderRadius: 'var(--radius-xl)' }}>
         <div className="flex items-center gap-4">
-          <div className="h-20 w-20 shrink-0 [&>svg]:h-full [&>svg]:w-full" style={{ rotate: '-6deg' }}>
+          <div className="h-20 w-20 shrink-0 [&>*]:h-full [&>*]:w-full" style={{ rotate: '-6deg' }}>
             <ClayIcon name={icon} size={80} />
           </div>
           <div>
