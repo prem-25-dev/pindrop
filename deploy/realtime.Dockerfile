@@ -28,4 +28,5 @@ USER app
 WORKDIR /app/apps/realtime
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD wget -qO- http://127.0.0.1:4000/health >/dev/null || exit 1
-CMD ["node_modules/.bin/tsx", "src/server.ts"]
+# npm workspaces install tsx at the repository root
+CMD ["/app/node_modules/.bin/tsx", "src/server.ts"]
