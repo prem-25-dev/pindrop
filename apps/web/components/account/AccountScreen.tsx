@@ -56,7 +56,9 @@ export function AccountScreen() {
         <div className="min-w-0 flex-1 text-center sm:text-left">
           <h1 className="truncate text-3xl font-black tracking-tight">{name}</h1>
           {look.title && <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--accent)]">{look.title}</p>}
-          <p className="mt-1 truncate text-sm font-bold text-[var(--ink-2)]">{user.email}</p>
+          <p className="mt-1 truncate text-sm font-bold text-[var(--ink-2)]">
+            @{user.handle} · {user.email}
+          </p>
           <p className="text-xs font-bold text-[var(--ink-3)]">
             Signed in with {user.google && user.password ? 'Google and a password' : user.google ? 'Google' : 'email'} · member since {new Date(user.since).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}
           </p>
@@ -66,6 +68,9 @@ export function AccountScreen() {
             </Link>
             <Link href="/passport" className="clay clay-interactive clay-focus inline-flex h-10 items-center rounded-full px-5 text-sm font-black" data-elev="1">
               Passport
+            </Link>
+            <Link href="/friends" className="clay clay-interactive clay-focus inline-flex h-10 items-center rounded-full px-5 text-sm font-black" data-elev="1">
+              Friends
             </Link>
           </div>
         </div>

@@ -11,6 +11,14 @@ import { DIFFICULTIES } from '@/lib/modes';
 import { TIERS, usePassport, type StampTier } from '@/lib/passport';
 import { SCOPES } from '@/lib/scopes';
 import { Avatar } from '../game/Avatar';
+import { OnlineBoard, type OnlineScope } from './OnlineBoard';
+
+const SCOPES_TABS: { id: 'device' | OnlineScope; label: string }[] = [
+  { id: 'device', label: 'This device' },
+  { id: 'global', label: 'Global' },
+  { id: 'country', label: 'My country' },
+  { id: 'friends', label: 'Friends' },
+];
 
 type Board = GameId | 'passport';
 const BOARDS: { id: Board; label: string }[] = [
@@ -170,6 +178,7 @@ export function LeaderboardScreen() {
   const stampCount = usePassport((s) => Object.keys(s.stamps).length);
   const [mounted, setMounted] = useState(false);
   const [board, setBoard] = useState<Board>('guess-flag');
+  const [where, setWhere] = useState<'device' | OnlineScope>('device');
   const [period, setPeriod] = useState<Period>('all');
   const [level, setLevel] = useState<Difficulty>('tourist');
   const [length, setLength] = useState<Length>(10);
@@ -210,21 +219,15 @@ export function LeaderboardScreen() {
     <div className="mx-auto max-w-4xl pb-12">
       <div className="px-1">
         <h1 className="text-3xl font-black tracking-tight sm:text-4xl">Leaderboard</h1>
-        <p className="mt-1 text-sm font-bold text-[var(--ink-2)]">Your best runs and the bots you played with, on this device.</p>
+        <p className="mt-1 text-sm font-bold text-[var(--ink-2)]">{where === 'device' ? 'Your best runs and the bots you played with, on this device.' : 'Best score per player, from everyone signed in.'}</p>
       </div>
 
-      {/* which board: local now, the rest with accounts */}
+      {/* which board: this device, or the online boards (everyone, your country, your friends) */}
       <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Boards">
-        <span role="tab" aria-selected className="clay-tint tint-c3 rounded-full px-4 py-1.5 text-sm font-black">
-          This device
-        </span>
-        {['Global', 'My country', 'Friends'].map((t) => (
-          <span key={t} role="tab" aria-selected={false} aria-disabled className="flex cursor-not-allowed items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-extrabold text-[var(--ink-3)]" style={{ background: 'color-mix(in oklab, var(--surface) 85%, transparent)', boxShadow: 'inset 0 0 0 1px color-mix(in oklab, var(--ink) 8%, transparent)' }} title="Opens with accounts">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-              <path d="M7 10V8a5 5 0 0 1 10 0v2h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zm2 0h6V8a3 3 0 0 0-6 0z" />
-            </svg>
-            {t}
-          </span>
+        {SCOPES_TABS.map((t) => (
+          <button key={t.id} role="tab" aria-selected={where === t.id} onClick={() => setWhere(t.id)} className={`clay-focus rounded-full px-4 py-1.5 text-sm font-black ${where === t.id ? 'clay-tint tint-c3' : 'clay clay-interactive text-[var(--ink-2)]'}`} data-elev={where === t.id ? undefined : '1'}>
+            {t.label}
+          </button>
         ))}
       </div>
 
@@ -274,9 +277,11 @@ export function LeaderboardScreen() {
       </div>
 
       <AnimatePresence mode="wait">
-        <motion.div key={`${board}-${level}-${String(length)}-${period}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.18 }} className="mt-5">
+        <motion.div key={`${where}-${board}-${level}-${String(length)}-${period}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.18 }} className="mt-5">
           {board === 'passport' ? (
             <PassportBoard />
+          ) : where !== 'device' ? (
+            <OnlineBoard scope={where} game={board} level={level} length={length} period={period} />
           ) : runs.length === 0 ? (
             <div className="clay flex flex-col items-center px-6 py-12 text-center" data-elev="2" style={{ borderRadius: 'var(--radius-lg)' }}>
               <Avatar color="#8e6cf0" size={64} mood="thinking" />

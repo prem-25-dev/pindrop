@@ -15,6 +15,8 @@ export interface AccountUser {
   id: string;
   email: string;
   name: string;
+  handle: string;
+  home: string | null;
   google: boolean;
   password: boolean;
   since: string;
@@ -128,11 +130,30 @@ let unsubs: (() => void)[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 let applying = false;
 
+const BOARD_GAMES = new Set(['guess-flag', 'pin-drop', 'find-region', 'silhouette']);
+const uploaded = new Set<string>();
+
+/** send your own scores to the online boards (the server skips ones it already has) */
+async function uploadScores() {
+  const fresh = useHistory
+    .getState()
+    .games.filter((g) => BOARD_GAMES.has(g.game) && !uploaded.has(g.id))
+    .map((g) => {
+      const me = g.players.find((p) => p.id === 'you');
+      return me ? { clientId: g.id, game: g.game, difficulty: g.difficulty, length: String(g.length), score: me.score, right: me.right, rounds: g.rounds, at: g.at } : null;
+    })
+    .filter((x): x is NonNullable<typeof x> => !!x);
+  if (!fresh.length) return;
+  const r = await call('/api/scores', { method: 'POST', body: JSON.stringify({ scores: fresh }) });
+  if (r.ok) fresh.forEach((s) => uploaded.add(s.clientId));
+}
+
 async function save() {
   if (useAccount.getState().status !== 'signed-in') return;
   useAccount.setState({ sync: 'saving' });
   const r = await call('/api/profile', { method: 'PUT', body: JSON.stringify(snapshot()) });
   useAccount.setState(r.ok ? { sync: 'saved', savedAt: Date.now() } : { sync: 'error' });
+  void uploadScores();
 }
 const scheduleSave = () => {
   if (applying) return;
@@ -199,6 +220,7 @@ export async function signIn(email: string, password: string) {
 export async function signOut() {
   await save();
   stopSync();
+  uploaded.clear();
   await call('/api/auth/logout', { method: 'POST', body: '{}' });
   useAccount.setState({ user: null, status: 'guest', sync: 'idle', savedAt: null });
 }
@@ -211,3 +233,12 @@ export async function deleteAccount() {
 }
 
 export const syncNow = () => save();
+
+/** change your @handle or display name on the account */
+export async function updateAccount(patch: { handle?: string; name?: string }) {
+  const r = await call<{ user: AccountUser }>('/api/auth/me', { method: 'PATCH', body: JSON.stringify(patch) });
+  if (r.ok) useAccount.setState({ user: r.user });
+  return r;
+}
+
+export { call as accountCall };

@@ -33,7 +33,36 @@ export function getDb(): DatabaseSync {
       data TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+    -- one row per finished game (your own score only); client_id makes uploads idempotent
+    CREATE TABLE IF NOT EXISTS scores (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      client_id TEXT NOT NULL,
+      game TEXT NOT NULL,
+      difficulty TEXT NOT NULL,
+      length TEXT NOT NULL,
+      score INTEGER NOT NULL,
+      right_count INTEGER NOT NULL,
+      rounds INTEGER NOT NULL,
+      at TEXT NOT NULL,
+      PRIMARY KEY (user_id, client_id)
+    );
+    CREATE INDEX IF NOT EXISTS scores_board ON scores (game, difficulty, length, at);
+    -- friendships are stored once per pair (a < b); requested_by says who asked
+    CREATE TABLE IF NOT EXISTS friendships (
+      a TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      b TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      status TEXT NOT NULL CHECK (status IN ('pending', 'accepted')),
+      requested_by TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (a, b)
+    );
   `);
+  // columns added after the first release
+  const cols = new Set((db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name));
+  for (const [name, type] of [['handle', 'TEXT'], ['color', 'TEXT'], ['hat', 'TEXT'], ['glasses', 'TEXT'], ['title', 'TEXT'], ['home', 'TEXT']] as const) {
+    if (!cols.has(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
+  }
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_handle ON users (handle COLLATE NOCASE)');
   return db;
 }
 
@@ -44,18 +73,68 @@ export interface UserRow {
   password_hash: string | null;
   google_sub: string | null;
   created_at: string;
+  handle: string | null;
+  color: string | null;
+  hat: string | null;
+  glasses: string | null;
+  title: string | null;
+  home: string | null;
+}
+
+/** what anyone may see about a player */
+export interface PublicPlayer {
+  id: string;
+  handle: string;
+  name: string;
+  color: string;
+  hat: string | null;
+  glasses: string | null;
+  title: string | null;
+  home: string | null;
+}
+export const publicPlayer = (u: Pick<UserRow, 'id' | 'handle' | 'name' | 'color' | 'hat' | 'glasses' | 'title' | 'home'>): PublicPlayer => ({
+  id: u.id,
+  handle: u.handle ?? '',
+  name: u.name,
+  color: u.color ?? '#ff8a5b',
+  hat: u.hat,
+  glasses: u.glasses,
+  title: u.title,
+  home: u.home,
+});
+
+export const HANDLE_RE = /^[a-z0-9_]{3,20}$/;
+/** a free handle based on the name: lowercase letters and digits, with a number if taken */
+export function freeHandle(name: string): string {
+  const base = (name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '').slice(0, 14) || 'traveller').padEnd(3, '0');
+  const taken = (h: string) => !!getDb().prepare('SELECT 1 FROM users WHERE handle = ?').get(h);
+  if (!taken(base)) return base;
+  for (;;) {
+    const h = `${base}${Math.floor(1000 + Math.random() * 9000)}`;
+    if (!taken(h)) return h;
+  }
 }
 
 export const users = {
   byId: (id: string) => getDb().prepare('SELECT * FROM users WHERE id = ?').get(id) as UserRow | undefined,
   byEmail: (email: string) => getDb().prepare('SELECT * FROM users WHERE email = ?').get(email) as UserRow | undefined,
   byGoogle: (sub: string) => getDb().prepare('SELECT * FROM users WHERE google_sub = ?').get(sub) as UserRow | undefined,
-  create: (u: Omit<UserRow, 'created_at'>) => {
+  create: (u: Pick<UserRow, 'id' | 'email' | 'name' | 'password_hash' | 'google_sub'>) => {
     getDb()
-      .prepare('INSERT INTO users (id, email, name, password_hash, google_sub, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(u.id, u.email, u.name, u.password_hash, u.google_sub, new Date().toISOString());
+      .prepare('INSERT INTO users (id, email, name, password_hash, google_sub, created_at, handle) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(u.id, u.email, u.name, u.password_hash, u.google_sub, new Date().toISOString(), freeHandle(u.name));
     return users.byId(u.id)!;
   },
+  byHandle: (h: string) => getDb().prepare('SELECT * FROM users WHERE handle = ?').get(h.toLowerCase()) as UserRow | undefined,
+  setHandle: (id: string, h: string) => getDb().prepare('UPDATE users SET handle = ? WHERE id = ?').run(h.toLowerCase(), id),
+  /** handles for accounts made before handles existed */
+  ensureHandle: (u: UserRow) => {
+    if (u.handle) return u;
+    users.setHandle(u.id, freeHandle(u.name));
+    return users.byId(u.id)!;
+  },
+  setLook: (id: string, l: { name: string; color: string | null; hat: string | null; glasses: string | null; title: string | null; home: string | null }) =>
+    getDb().prepare('UPDATE users SET name = ?, color = ?, hat = ?, glasses = ?, title = ?, home = ? WHERE id = ?').run(l.name, l.color, l.hat, l.glasses, l.title, l.home, id),
   linkGoogle: (id: string, sub: string) => getDb().prepare('UPDATE users SET google_sub = ? WHERE id = ?').run(sub, id),
   rename: (id: string, name: string) => getDb().prepare('UPDATE users SET name = ? WHERE id = ?').run(name, id),
   remove: (id: string) => getDb().prepare('DELETE FROM users WHERE id = ?').run(id),
@@ -68,3 +147,100 @@ export const profiles = {
       .prepare('INSERT INTO profiles (user_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at')
       .run(userId, data, new Date().toISOString()),
 };
+
+/* ---------------- scores and boards ---------------- */
+
+export interface ScoreIn {
+  clientId: string;
+  game: string;
+  difficulty: string;
+  length: string;
+  score: number;
+  right: number;
+  rounds: number;
+  at: string;
+}
+
+export const scores = {
+  /** add scores; ones already uploaded (same client id) are skipped */
+  add: (userId: string, list: ScoreIn[]) => {
+    const st = getDb().prepare('INSERT OR IGNORE INTO scores (user_id, client_id, game, difficulty, length, score, right_count, rounds, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    let n = 0;
+    for (const s of list) n += Number(st.run(userId, s.clientId, s.game, s.difficulty, s.length, s.score, s.right, s.rounds, s.at).changes);
+    return n;
+  },
+  /** best score per player on one board, best first; `only` limits it to some players, `home` to one country */
+  board: (q: { game: string; difficulty: string; length: string; since: string | null; only?: string[]; home?: string | null; limit?: number }) => {
+    const where = ['s.game = ?', 's.difficulty = ?', 's.length = ?'];
+    const args: (string | number)[] = [q.game, q.difficulty, q.length];
+    if (q.since) {
+      where.push('s.at >= ?');
+      args.push(q.since);
+    }
+    if (q.only) {
+      if (!q.only.length) return [];
+      where.push(`s.user_id IN (${q.only.map(() => '?').join(',')})`);
+      args.push(...q.only);
+    }
+    if (q.home) {
+      where.push('u.home = ?');
+      args.push(q.home);
+    }
+    const rows = getDb()
+      .prepare(
+        `SELECT u.id, u.handle, u.name, u.color, u.hat, u.glasses, u.title, u.home,
+                MAX(s.score) AS best, COUNT(*) AS games
+           FROM scores s JOIN users u ON u.id = s.user_id
+          WHERE ${where.join(' AND ')}
+          GROUP BY u.id
+          ORDER BY best DESC, MIN(s.at) ASC`,
+      )
+      .all(...args) as (Pick<UserRow, 'id' | 'handle' | 'name' | 'color' | 'hat' | 'glasses' | 'title' | 'home'> & { best: number; games: number })[];
+    return rows;
+  },
+};
+
+/* ---------------- friends ---------------- */
+
+const pair = (x: string, y: string) => (x < y ? [x, y] : [y, x]);
+
+export const friends = {
+  get: (x: string, y: string) => {
+    const [a, b] = pair(x, y);
+    return getDb().prepare('SELECT * FROM friendships WHERE a = ? AND b = ?').get(a, b) as { a: string; b: string; status: 'pending' | 'accepted'; requested_by: string } | undefined;
+  },
+  request: (from: string, to: string) => {
+    const [a, b] = pair(from, to);
+    getDb().prepare('INSERT INTO friendships (a, b, status, requested_by, created_at) VALUES (?, ?, ?, ?, ?)').run(a, b, 'pending', from, new Date().toISOString());
+  },
+  accept: (x: string, y: string) => {
+    const [a, b] = pair(x, y);
+    getDb().prepare("UPDATE friendships SET status = 'accepted' WHERE a = ? AND b = ?").run(a, b);
+  },
+  remove: (x: string, y: string) => {
+    const [a, b] = pair(x, y);
+    getDb().prepare('DELETE FROM friendships WHERE a = ? AND b = ?').run(a, b);
+  },
+  /** everyone you are linked with, and how */
+  of: (me: string) =>
+    getDb()
+      .prepare(
+        `SELECT u.id, u.handle, u.name, u.color, u.hat, u.glasses, u.title, u.home, f.status, f.requested_by
+           FROM friendships f JOIN users u ON u.id = CASE WHEN f.a = ? THEN f.b ELSE f.a END
+          WHERE f.a = ? OR f.b = ?
+          ORDER BY u.name`,
+      )
+      .all(me, me, me) as (Pick<UserRow, 'id' | 'handle' | 'name' | 'color' | 'hat' | 'glasses' | 'title' | 'home'> & { status: 'pending' | 'accepted'; requested_by: string })[],
+  ids: (me: string) =>
+    (getDb().prepare("SELECT CASE WHEN a = ? THEN b ELSE a END AS id FROM friendships WHERE (a = ? OR b = ?) AND status = 'accepted'").all(me, me, me) as { id: string }[]).map((r) => r.id),
+};
+
+/** find players by handle (prefix) or exact name, for adding friends */
+export const searchPlayers = (q: string, not: string) =>
+  getDb()
+    .prepare(
+      `SELECT id, handle, name, color, hat, glasses, title, home FROM users
+        WHERE id <> ? AND (handle LIKE ? ESCAPE '!' OR name = ? COLLATE NOCASE)
+        ORDER BY handle LIMIT 10`,
+    )
+    .all(not, `${q.toLowerCase().replace(/[%_!]/g, (m) => `!${m}`)}%`, q) as Pick<UserRow, 'id' | 'handle' | 'name' | 'color' | 'hat' | 'glasses' | 'title' | 'home'>[];

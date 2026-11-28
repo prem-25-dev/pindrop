@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
-import { profiles } from '@/lib/server/db';
-import { currentUser, json, sameOrigin } from '@/lib/server/auth';
+import { profiles, users } from '@/lib/server/db';
+import { ITEM } from '@/lib/shop';
+import { cleanName, currentUser, json, sameOrigin } from '@/lib/server/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,5 +30,17 @@ export async function PUT(req: NextRequest) {
   }
   if (!data || typeof data !== 'object' || Array.isArray(data)) return json({ error: 'Bad request' }, 400);
   profiles.put(user.id, JSON.stringify(data));
+  // keep the public card (boards, friends) in step with the passport and what is worn
+  const d = data as { passport?: { name?: unknown; color?: unknown; home?: unknown }; wallet?: { equipped?: Record<string, unknown> } };
+  const eq = d.wallet?.equipped ?? {};
+  const wear = (id: unknown) => (typeof id === 'string' ? (ITEM.get(id)?.value ?? null) : null);
+  users.setLook(user.id, {
+    name: cleanName(d.passport?.name) || user.name,
+    color: typeof d.passport?.color === 'string' && /^#[0-9a-f]{6}$/i.test(d.passport.color) ? d.passport.color : user.color,
+    hat: wear(eq.hat),
+    glasses: wear(eq.glasses),
+    title: wear(eq.title),
+    home: typeof d.passport?.home === 'string' && /^[A-Z]{2}$/.test(d.passport.home) ? d.passport.home : null,
+  });
   return json({ ok: true });
 }
