@@ -11,10 +11,12 @@
     "dev": "concurrently -k -n web,party -c magenta,cyan \"npm run dev -w @pinpoint/web\" \"npm run dev -w @pinpoint/realtime\"",
     "dev:web": "npm run dev -w @pinpoint/web",
     "dev:party": "npm run dev -w @pinpoint/realtime",
-    "build": "npm run build -w @pinpoint/web",
+    "build": "npm run data && npm run build -w @pinpoint/web",
     "data": "npm run build -w @pinpoint/data",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test -w @pinpoint/game"
+    "test": "npm run test -w @pinpoint/game",
+    "start": "npm run start -w @pinpoint/web",
+    "start:party": "npm run start -w @pinpoint/realtime"
   },
   "engines": {
     "node": ">=22"
