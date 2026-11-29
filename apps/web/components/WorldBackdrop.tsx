@@ -1,6 +1,6 @@
 'use client';
-import { motion, useReducedMotion } from 'motion/react';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { motion } from 'motion/react';
+import { useEffect, useState } from 'react';
 
 type Continent = { id: 'na' | 'sa' | 'eu' | 'af' | 'as' | 'oc'; name: string; d: string };
 type World = { w: number; h: number; continents: Continent[] };
@@ -11,16 +11,6 @@ const loadWorld = () =>
     .then((r) => r.json())
     .then((m: { version: string }) => fetch(`/data/${m.version}/world-continents.json`))
     .then((r) => r.json()));
-
-/** Each continent floats on its own rhythm and sits at its own depth for the pointer parallax. */
-const MOTION: Record<Continent['id'], { dur: number; delay: number; fx: number; fy: number; depth: number }> = {
-  na: { dur: 13, delay: 0, fx: 2, fy: -6, depth: 10 },
-  sa: { dur: 11, delay: -3, fx: -2, fy: -5, depth: 14 },
-  eu: { dur: 12, delay: -6, fx: 1.5, fy: -4, depth: 7 },
-  af: { dur: 14, delay: -2, fx: -1.5, fy: -6, depth: 12 },
-  as: { dur: 15, delay: -8, fx: 2, fy: -5, depth: 9 },
-  oc: { dur: 10, delay: -4, fx: -2, fy: -7, depth: 16 },
-};
 
 /** Inner-shadow + cast-shadow filter shared by the continents (raised) and the sea plate (sunken). */
 function ClayFilter({ id, raised }: { id: string; raised: boolean }) {
@@ -60,13 +50,11 @@ function ClayFilter({ id, raised }: { id: string; raised: boolean }) {
 
 /**
  * The wallpaper's world map (Miller cylindrical: straight meridians, nothing slanted at the edges):
- * six raised clay continents, each in its own colour, drifting
- * gently and shifting a little with the pointer. Purely decorative.
+ * six raised clay continents, each in its own colour. It stays still (it only fades in once):
+ * a background that moves with the pointer is distracting. Purely decorative.
  */
 export function WorldBackdrop() {
   const [world, setWorld] = useState<World | null>(null);
-  const reduce = useReducedMotion();
-  const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let alive = true;
@@ -80,27 +68,6 @@ export function WorldBackdrop() {
     };
   }, []);
 
-  // pointer parallax: write -1..1 into CSS vars, at most once per frame
-  useEffect(() => {
-    if (reduce || !world) return;
-    let raf = 0;
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse' || raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        const el = box.current;
-        if (!el) return;
-        el.style.setProperty('--px', ((e.clientX / innerWidth) * 2 - 1).toFixed(3));
-        el.style.setProperty('--py', ((e.clientY / innerHeight) * 2 - 1).toFixed(3));
-      });
-    };
-    window.addEventListener('pointermove', onMove, { passive: true });
-    return () => {
-      window.removeEventListener('pointermove', onMove);
-      cancelAnimationFrame(raf);
-    };
-  }, [reduce, world]);
-
   if (!world) return null;
   const { w, h, continents } = world;
   const viewBox = `0 0 ${w} ${h}`;
@@ -109,40 +76,31 @@ export function WorldBackdrop() {
     <div aria-hidden className="pointer-events-none fixed inset-0 z-[-1] flex items-center justify-center overflow-hidden">
       {/* 90% of the viewport width on tablet/desktop; zoomed in on phones so the land stays readable */}
       <div
-        ref={box}
         className="relative w-[240vw] max-w-none shrink-0 translate-x-[6%] -translate-y-[22vh] sm:w-[90vw] sm:translate-x-0 sm:translate-y-[2vh]"
         style={{ aspectRatio: `${w} / ${h}` }}
       >
         {continents.map((c, i) => {
-          const m = MOTION[c.id];
           const id = `land-${c.id}`;
           const color = `var(--land-${c.id})`;
           return (
             <motion.div
               key={c.id}
               className="absolute inset-0"
-              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.985 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 1.1, delay: 0.15 + 0.08 * i, ease: [0.22, 1, 0.36, 1] }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.8, delay: 0.1 + 0.06 * i, ease: 'easeOut' }}
             >
-              <div className="continent-parallax absolute inset-0" style={{ '--depth': `${m.depth}px` } as CSSProperties}>
-                <div
-                  className="continent-float absolute inset-0"
-                  style={{ '--fdur': `${m.dur}s`, '--fdelay': `${m.delay}s`, '--fx': `${m.fx}px`, '--fy': `${m.fy}px` } as CSSProperties}
-                >
-                  <svg viewBox={viewBox} className="h-full w-full" style={{ overflow: 'visible' }}>
-                    <defs>
-                      <linearGradient id={`${id}-fill`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2={w * 0.35} y2={h}>
-                        <stop offset="0" style={{ stopColor: `color-mix(in oklab, ${color}, white calc(var(--land-lift) * 100%))` }} />
-                        <stop offset="0.55" style={{ stopColor: color }} />
-                        <stop offset="1" style={{ stopColor: `color-mix(in oklab, ${color} 86%, black)` }} />
-                      </linearGradient>
-                      <ClayFilter id={`${id}-clay`} raised />
-                    </defs>
-                    <path d={c.d} fill={`url(#${id}-fill)`} filter={`url(#${id}-clay)`} />
-                  </svg>
-                </div>
-              </div>
+              <svg viewBox={viewBox} className="h-full w-full" style={{ overflow: 'visible' }}>
+                <defs>
+                  <linearGradient id={`${id}-fill`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2={w * 0.35} y2={h}>
+                    <stop offset="0" style={{ stopColor: `color-mix(in oklab, ${color}, white calc(var(--land-lift) * 100%))` }} />
+                    <stop offset="0.55" style={{ stopColor: color }} />
+                    <stop offset="1" style={{ stopColor: `color-mix(in oklab, ${color} 86%, black)` }} />
+                  </linearGradient>
+                  <ClayFilter id={`${id}-clay`} raised />
+                </defs>
+                <path d={c.d} fill={`url(#${id}-fill)`} filter={`url(#${id}-clay)`} />
+              </svg>
             </motion.div>
           );
         })}
