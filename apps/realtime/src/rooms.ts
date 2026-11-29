@@ -1,10 +1,11 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
-  CODE_ALPHABET, CODE_LENGTH, DEFAULT_PARTY_SETTINGS, PARTY_GAMES, PARTY_LEVELS, PARTY_MAX_PLAYERS, PARTY_ROUNDS, PARTY_SCOPES, PARTY_TIMERS, PARTY_TRIES,
+  CODE_ALPHABET, CODE_LENGTH, DEFAULT_PARTY_SETTINGS, PARTY_BOT_LEVELS, PARTY_GAMES, PARTY_LEVELS, PARTY_MAX_BOTS, PARTY_MAX_PLAYERS, PARTY_ROUNDS, PARTY_SCOPES, PARTY_TIMERS, PARTY_TRIES,
   answerPoints, createRng, judge, pinPoints, regionPoints, scopeScaleKm, shuffle,
   type Difficulty, type PartyAnswer, type PartyChat, type PartyGame, type PartyPhase, type PartyPlayer, type PartyQuestion, type PartyReveal,
-  type PartyRoundResult, type PartySettings, type PartyState, type PartyVote,
+  type PartyBotLevel, type PartyRoundResult, type PartySettings, type PartyState, type PartyVote,
 } from '@pinpoint/game';
+import { CREW, botReply, line, planBot, roundLine, type BotPlan } from './bots.ts';
 import { anonymousFlag, byCode, continentsOf, countries, inScope, kmToCountry, type Country } from './data.ts';
 
 const COUNTDOWN_MS = 3500;
@@ -68,6 +69,12 @@ export class Room {
   answers = new Map<string, PartyRoundResult>();
   lastActive = Date.now();
   private timer: NodeJS.Timeout | null = null;
+  /** bots answering the current question */
+  private botTimers: NodeJS.Timeout[] = [];
+  private botPlans = new Map<string, BotPlan | null>();
+  /** bots currently "typing" a reply (one Gemini call per bot at a time) */
+  private botBusy = new Set<string>();
+  private disposed = false;
   private hostTimer: NodeJS.Timeout | null = null;
   private msg = 0;
 
@@ -129,6 +136,39 @@ export class Room {
     return { ok: true, player: p };
   }
 
+  /** host only, in the lobby: add a computer player */
+  addBot(by: string, level: PartyBotLevel) {
+    if (by !== this.hostId || (this.phase !== 'lobby' && this.phase !== 'results')) return;
+    if (!PARTY_BOT_LEVELS.includes(level)) return;
+    const bots = [...this.players.values()].filter((p) => p.bot);
+    if (bots.length >= PARTY_MAX_BOTS || this.players.size >= PARTY_MAX_PLAYERS) return;
+    const taken = new Set([...this.players.values()].map((p) => p.name.toLowerCase()));
+    const pick = CREW.find((c) => !taken.has(c.name.toLowerCase())) ?? { name: `Bot ${bots.length + 1}`, color: '#8a94a6' };
+    const p: Player = {
+      id: `bot-${randomUUID().slice(0, 6)}`,
+      token: randomUUID(),
+      name: pick.name,
+      color: pick.color,
+      score: 0,
+      right: 0,
+      connected: true,
+      host: false,
+      done: false,
+      tries: 0,
+      correct: false,
+      gained: 0,
+      bot: level,
+      joinedAt: Date.now(),
+      streak: 0,
+      lastChat: 0,
+      dropTimer: null,
+    };
+    this.players.set(p.id, p);
+    this.system(`${p.name} (bot) joined`, 'info');
+    this.changed(this);
+    this.botSay(p, line('hello'), 900);
+  }
+
   /** the socket went away: keep the seat for a while */
   drop(id: string) {
     const p = this.players.get(id);
@@ -174,15 +214,16 @@ export class Room {
   }
 
   private handOver() {
-    const next = [...this.players.values()].filter((p) => p.connected).sort((a, b) => a.joinedAt - b.joinedAt)[0];
+    const next = [...this.players.values()].filter((p) => p.connected && !p.bot).sort((a, b) => a.joinedAt - b.joinedAt)[0];
     if (!next || next.id === this.hostId) return;
     this.hostId = next.id;
     this.system(`${next.name} is now the host`, 'info');
     this.changed(this);
   }
 
+  /** people connected (bots do not keep a room open) */
   get connectedCount() {
-    return [...this.players.values()].filter((p) => p.connected).length;
+    return [...this.players.values()].filter((p) => p.connected && !p.bot).length;
   }
 
   /* ---------------- lobby ---------------- */
@@ -249,6 +290,7 @@ export class Room {
   lobby(id: string) {
     if (id !== this.hostId) return;
     this.clear();
+    this.clearBots();
     this.phase = 'lobby';
     this.question = null;
     this.reveal = null;
@@ -275,7 +317,41 @@ export class Room {
       this.question = { ...base, code: c.code, name: c.name, playScope, borders: s.game === 'find-region' || s.borders, ...(s.difficulty !== 'cartographer' ? { flag: `/flags/${c.code.toLowerCase()}.svg` } : {}) };
     }
     this.after(s.timer * 1000 + 250, () => this.close());
+    this.planBots(c);
     this.changed(this);
+  }
+
+  /** each bot decides now what it will answer and when */
+  private planBots(target: Country) {
+    this.clearBots();
+    const q = this.question!;
+    const pool = pool195.filter((c) => inScope(c, this.settings.scope));
+    for (const p of this.players.values()) {
+      if (!p.bot) continue;
+      const plan = planBot({
+        botId: p.id, level: p.bot, seed: this.seed, index: this.index, game: q.game, difficulty: q.difficulty, target, choices: q.choices,
+        timerMs: this.settings.timer * 1000, streak: p.streak, scaleKm: scopeScaleKm(q.playScope ?? this.settings.scope), pool,
+      });
+      this.botPlans.set(p.id, plan);
+      if (plan) this.botTimers.push(setTimeout(() => this.botAnswer(p.id), plan.ms));
+    }
+  }
+
+  private botAnswer(id: string) {
+    const p = this.players.get(id);
+    const plan = this.botPlans.get(id);
+    this.botPlans.delete(id);
+    if (!p || !plan || p.done || this.phase !== 'question') return;
+    if (plan.guess) this.post({ from: p.id, name: p.name, color: p.color, text: plan.guess });
+    const verb = this.settings.game === 'pin-drop' ? 'dropped a pin' : this.settings.game === 'find-region' ? 'made a pick' : plan.result.correct ? 'guessed it!' : 'locked in';
+    this.system(`${p.name} ${verb}`, plan.result.correct && this.settings.game === 'guess-flag' ? 'good' : 'info');
+    this.settle(p, { id, ...plan.result });
+  }
+
+  private clearBots() {
+    for (const t of this.botTimers) clearTimeout(t);
+    this.botTimers = [];
+    this.botPlans.clear();
   }
 
   /** the flag data for a question in progress, for someone who (re)joins mid-round */
@@ -346,17 +422,19 @@ export class Room {
     this.changed(this);
   }
 
-  /** everyone still here has answered: reveal early */
+  /** every person still here has answered: the bots answer now too, then reveal early */
   private checkAllDone() {
     if (this.phase !== 'question') return;
-    const here = [...this.players.values()].filter((p) => p.connected);
-    if (here.length && here.every((p) => p.done)) {
+    const people = [...this.players.values()].filter((p) => p.connected && !p.bot);
+    if (people.length && people.every((p) => p.done)) {
+      for (const id of [...this.botPlans.keys()]) this.botAnswer(id);
       this.after(600, () => this.close());
     }
   }
 
   private close() {
     if (this.phase !== 'question') return;
+    this.clearBots();
     const target = byCode.get(this.questions[this.index])!;
     const results: PartyRoundResult[] = [];
     for (const p of this.players.values()) {
@@ -373,6 +451,13 @@ export class Room {
     const last = this.index >= this.questions.length - 1;
     this.reveal = { index: this.index, code: target.code, name: target.name, results, nextAt: Date.now() + REVEAL_MS };
     this.system(`It was ${target.name}`, 'info');
+    // now and then a bot says something about the round
+    const bots = [...this.players.values()].filter((p) => p.bot);
+    if (bots.length && Math.random() < 0.4) {
+      const b = bots[Math.floor(Math.random() * bots.length)];
+      const outcome = this.answers.get(b.id)?.correct ? 'right' : 'wrong';
+      void roundLine(this.code, { name: b.name, level: b.bot! }, outcome, target.name).then((text) => this.botSay(b, text, 400));
+    }
     this.after(REVEAL_MS, () => {
       this.index++;
       if (last) this.finish();
@@ -391,6 +476,7 @@ export class Room {
       const tie = ranked[1] && ranked[1].score === ranked[0].score;
       this.system(tie ? "It's a tie at the top!" : `${ranked[0].name} wins with ${ranked[0].score.toLocaleString('en')}!`, 'good');
     }
+    for (const b of ranked.filter((p) => p.bot).slice(0, 2)) this.botSay(b, line(b === ranked[0] ? 'won' : 'lost'), 800 + Math.random() * 1500);
     this.changed(this);
   }
 
@@ -411,6 +497,40 @@ export class Room {
     const spoiler = this.phase === 'question' && this.settings.game === 'guess-flag' && p.correct;
     this.post({ from: p.id, name: p.name, color: p.color, text, spoiler });
     this.changed(this);
+    if (!p.bot) this.botsHear(p, text);
+  }
+
+  /** a person said something: a bot named in it (or "bot"/"bots") answers */
+  private botsHear(from: Player, text: string) {
+    const bots = [...this.players.values()].filter((p) => p.bot);
+    if (!bots.length) return;
+    const lower = text.toLowerCase();
+    const named =
+      bots.find((b) => new RegExp(`(^|[^a-z])@?${b.name.toLowerCase()}([^a-z]|$)`).test(lower)) ??
+      (/\bbots?\b/.test(lower) ? bots[Math.floor(Math.random() * bots.length)] : undefined);
+    if (!named || this.botBusy.has(named.id)) return;
+    if (this.phase === 'question' || this.phase === 'countdown') return this.botSay(named, line('hush'), 700);
+    this.botBusy.add(named.id);
+    const recent = this.chat.filter((m) => m.from !== 'system' && !m.spoiler).slice(-6).map((m) => ({ name: m.name ?? '?', text: m.text }));
+    const situation =
+      this.phase === 'lobby' ? 'You are in the lobby waiting for the game to start.'
+      : this.phase === 'results' ? 'The game just ended.'
+      : `A round just ended; the answer was ${this.reveal?.name ?? 'a country'}.`;
+    void botReply(this.code, { name: named.name, level: named.bot! }, from.name, text, recent, situation)
+      .then((reply) => {
+        if (reply) this.botSay(named, reply, 300);
+      })
+      .finally(() => this.botBusy.delete(named.id));
+  }
+
+  /** a bot posts a chat line after a short pause, if it is still in the room */
+  private botSay(bot: Player, text: string, delayMs: number) {
+    const t = setTimeout(() => {
+      if (this.disposed || !this.players.has(bot.id)) return;
+      this.post({ from: bot.id, name: bot.name, color: bot.color, text: text.slice(0, 160) });
+      this.changed(this);
+    }, delayMs);
+    t.unref?.();
   }
 
   private post(m: Omit<Chat, 'id'>) {
@@ -456,7 +576,9 @@ export class Room {
     this.timer = null;
   }
   dispose() {
+    this.disposed = true;
     this.clear();
+    this.clearBots();
     if (this.hostTimer) clearTimeout(this.hostTimer);
     for (const p of this.players.values()) if (p.dropTimer) clearTimeout(p.dropTimer);
   }

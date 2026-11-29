@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
-import { CODE_LENGTH, type PartyAck, type PartyAnswer, type PartyJoin, type PartySettings, type PartyVote } from '@pinpoint/game';
+import { CODE_LENGTH, type PartyAck, type PartyAnswer, type PartyBotLevel, type PartyJoin, type PartySettings, type PartyVote } from '@pinpoint/game';
+import { aiOn } from './bots.ts';
 import { countries, dataVersion } from './data.ts';
 import { Room, newCode } from './rooms.ts';
 
@@ -125,6 +126,10 @@ io.on('connection', (socket) => {
     const h = here();
     if (h) h.room.lobby(h.id);
   });
+  socket.on('bot:add', (level: string) => {
+    const h = here();
+    if (h) h.room.addBot(h.id, String(level) as PartyBotLevel);
+  });
   socket.on('kick', (target: string) => {
     const h = here();
     if (h) h.room.kick(h.id, String(target));
@@ -167,5 +172,5 @@ setInterval(() => {
 }, 30_000).unref();
 
 http.listen(PORT, () => {
-  console.log(`[realtime] Party Rooms on :${PORT} · data ${dataVersion} · ${countries.length} countries`);
+  console.log(`[realtime] Party Rooms on :${PORT} · data ${dataVersion} · ${countries.length} countries · bot chat ${aiOn ? 'Gemini' : 'canned lines (no GEMINI_API_KEY)'}`);
 });

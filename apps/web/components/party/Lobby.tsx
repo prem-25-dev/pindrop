@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { ClayIcon, type ClayIconName } from '@pinpoint/ui';
-import { PARTY_GAMES, PARTY_LEVELS, PARTY_MAX_PLAYERS, PARTY_ROUNDS, PARTY_SCOPES, PARTY_TIMERS, type PartyGame, type PartyState } from '@pinpoint/game';
+import { PARTY_BOT_LEVELS, PARTY_BOTS, PARTY_GAMES, PARTY_LEVELS, PARTY_MAX_BOTS, PARTY_MAX_PLAYERS, PARTY_ROUNDS, PARTY_SCOPES, PARTY_TIMERS, type PartyGame, type PartyState } from '@pinpoint/game';
 import { leave, party } from '@/lib/party';
 import { DIFFICULTIES } from '@/lib/modes';
 import { SCOPES } from '@/lib/scopes';
@@ -91,6 +91,7 @@ export function Lobby({ state }: { state: PartyState }) {
   const s = state.settings;
   const host = state.players.find((p) => p.id === state.hostId);
   const here = state.players.filter((p) => p.connected).length;
+  const bots = state.players.filter((p) => p.bot).length;
 
   return (
     <div className="mx-auto max-w-6xl pb-10">
@@ -127,6 +128,11 @@ export function Lobby({ state }: { state: PartyState }) {
                       {p.title && <span className="block truncate text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">{p.title}</span>}
                     </span>
                     {p.host && <span className="rounded-full px-2 py-0.5 text-[10px] font-black text-white" style={{ background: '#d9a53a' }}>HOST</span>}
+                    {p.bot && (
+                      <span className="rounded-full px-2 py-0.5 text-[10px] font-black" style={{ background: 'color-mix(in oklab, var(--c3) 16%, transparent)', color: 'var(--c3)' }} title={PARTY_BOTS[p.bot].blurb}>
+                        BOT · {PARTY_BOTS[p.bot].label}
+                      </span>
+                    )}
                     {!p.connected && <span className="text-[10px] font-black text-[var(--ink-3)]">away</span>}
                     {isHost && p.id !== state.you && (
                       <button onClick={() => party.kick(p.id)} className="clay-focus rounded-full px-2 py-0.5 text-[11px] font-black text-[var(--ink-3)] hover:text-[var(--bad)]" aria-label={`Remove ${p.name}`}>
@@ -137,6 +143,21 @@ export function Lobby({ state }: { state: PartyState }) {
                 ))}
               </AnimatePresence>
             </ul>
+            {isHost && (
+              <div className="mt-4 border-t border-[var(--line)] pt-3">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
+                  Add a bot {bots > 0 && `· ${bots} of ${PARTY_MAX_BOTS}`}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {PARTY_BOT_LEVELS.map((l) => (
+                    <button key={l} onClick={() => party.addBot(l)} disabled={bots >= PARTY_MAX_BOTS} title={PARTY_BOTS[l].blurb} className="clay clay-interactive clay-focus rounded-full px-3.5 py-1.5 text-sm font-extrabold disabled:opacity-50" data-elev="1">
+                      + {PARTY_BOTS[l].label}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-2 text-[11px] font-bold text-[var(--ink-3)]">Bots play every round and chat too. Mention one by name to talk to it.</p>
+              </div>
+            )}
           </Card>
 
           <Card title="Chat">

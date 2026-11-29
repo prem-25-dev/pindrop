@@ -15,6 +15,17 @@ export const PARTY_SCOPES = ['world', 'africa', 'europe', 'asia', 'north-america
 export const PARTY_ROUNDS = [5, 10, 15, 20] as const;
 export const PARTY_TIMERS = [10, 15, 20, 30, 45] as const;
 export const PARTY_MAX_PLAYERS = 50;
+/** computer players a host can add */
+export type PartyBotLevel = 'easy' | 'medium' | 'hard';
+export const PARTY_BOT_LEVELS: PartyBotLevel[] = ['easy', 'medium', 'hard'];
+export const PARTY_MAX_BOTS = 5;
+/** how good each bot level is: share right, seconds to answer, typical pin miss in km */
+export const PARTY_BOTS: Record<PartyBotLevel, { label: string; blurb: string; accuracy: number; seconds: [number, number]; pinKm: number }> = {
+  easy: { label: 'Rookie', blurb: 'About half right, in no hurry', accuracy: 0.5, seconds: [4, 9], pinKm: 1100 },
+  medium: { label: 'Explorer', blurb: 'About 3 in 4 right', accuracy: 0.72, seconds: [3, 7], pinKm: 450 },
+  hard: { label: 'Atlas', blurb: 'Rarely wrong, very quick', accuracy: 0.9, seconds: [2, 5], pinKm: 200 },
+};
+
 /** guesses per flag when typing */
 export const PARTY_TRIES = 3;
 /** room codes avoid look-alike characters (no O/0, I/1, L) */
@@ -60,6 +71,8 @@ export interface PartyPlayer {
   hat?: string | null;
   glasses?: string | null;
   title?: string | null;
+  /** a computer player, and how good it is */
+  bot?: PartyBotLevel;
 }
 
 export interface PartyQuestion {

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { geoContains, geoDistance } from 'd3-geo';
+import { geoArea, geoCentroid, geoContains, geoDistance } from 'd3-geo';
 import { feature } from 'topojson-client';
 import type { Feature, FeatureCollection, MultiPolygon, Polygon } from 'geojson';
 import type { GeometryCollection, Topology } from 'topojson-specification';
@@ -24,6 +24,8 @@ export interface Country {
   un195: boolean;
   hasShape: boolean;
   aliases: string[];
+  /** land neighbours, ISO alpha-2 */
+  borders: string[];
 }
 
 const manifest = JSON.parse(fs.readFileSync(path.join(DATA_ROOT, 'manifest.json'), 'utf8')) as { version: string };
@@ -54,6 +56,25 @@ export function kmToCountry(p: [number, number], code: string): number {
   }
   return best * 6371;
 }
+
+/** the middle of a country's largest piece of land, [lon, lat] (for bots aiming a pin) */
+const centers = new Map<string, [number, number] | null>();
+export function centerOf(code: string): [number, number] | null {
+  if (centers.has(code)) return centers.get(code)!;
+  let best: { area: number; poly: Polygon } | null = null;
+  for (const f of geometry.get(code) ?? []) {
+    const polys = f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [f.geometry.coordinates];
+    for (const coordinates of polys) {
+      const poly: Polygon = { type: 'Polygon', coordinates };
+      const area = geoArea(poly);
+      if (!best || area > best.area) best = { area, poly };
+    }
+  }
+  const c = best ? (geoCentroid(best.poly) as [number, number]) : null;
+  centers.set(code, c);
+  return c;
+}
+export const hasGeometry = (code: string) => geometry.has(code);
 
 /** the 4:3 flag as a data URL, with the ids that name the country taken out */
 const flagCache = new Map<string, string>();

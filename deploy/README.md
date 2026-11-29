@@ -25,6 +25,8 @@ Both images run `npm run data` during the build. That generates the flags and th
 
 `ORIGINS` on the realtime service is filled from `SITE_URL`. Only your site can open party connections.
 
+**If the build log says "Railpack" or "Nixpacks",** the resource is using Coolify's automatic build, not this compose file. Change the resource's **Build Pack** to **Docker Compose** (or create a new Docker Compose resource as above). The automatic build can still run the site: `npm run build` makes the data and the site, and `npm start` serves it. But it only runs the website, not the party server, and accounts are lost on every redeploy unless a volume is mounted for `DATA_DIR`.
+
 ### Alternative: one domain
 
 Route `https://pinpoint.example.com/socket.io` to `realtime:4000` with a path rule in Coolify, and leave `REALTIME_URL` empty. The browser then connects to the same origin.
@@ -45,6 +47,22 @@ To set up Google sign-in:
 3. **Copy the credentials:** put the client ID and secret into the two variables above, then restart the `web` service.
 
 Email and password sign-in works without any setup.
+
+**Reusing an existing Google OAuth client** (for example one another site already uses) works too: add this site's origin and redirect URI to that client. The Google sign-in screen then shows that project's app name and logo.
+
+## Gemini: Ask Pip and bot chat
+
+| Variable | Set on | What it is |
+|---|---|---|
+| `GEMINI_API_KEY` | `web` and `realtime` | From aistudio.google.com. Turns on Ask Pip (the country chat in Explore and on country pages) and lets party bots chat with Gemini. Without it, Ask Pip is hidden and bots use canned lines. Paste the value without quotes. |
+| `GEMINI_MODEL` | both, optional | A model id. Default `gemini-flash-latest`, which follows Google's newest Flash model; falls back to `gemini-flash-lite-latest` if that id is not found. |
+| `GEMINI_DAILY_LIMIT` | both, optional | Gemini calls allowed per day, for each service. Default 2000. |
+| `ASK_PER_HOUR` | `web`, optional | Ask Pip questions per player (or per IP for guests) per hour. Default 30. |
+| `BOT_AI_PER_HOUR` | `realtime`, optional | Gemini bot lines per party room per hour. Default 60. |
+
+The key is only read on the servers; browsers never see it. Pip and the bots only talk about countries, flags, maps and the game. Each message is checked first, and Gemini must mark every reply as on topic or not. Off-topic replies are swapped for a fixed line.
+
+Bot answers come from the game rules, not from Gemini, so games never wait on it.
 
 ## Good to know
 

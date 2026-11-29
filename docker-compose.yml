@@ -15,6 +15,12 @@ services:
       # Google sign-in switches on when both are set
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # Ask Pip (country chat) switches on when this is set; the key stays on the server
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      # optional: a specific model id (default follows Google's newest Flash model)
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      # Gemini calls allowed per day, for each service (protects your bill)
+      GEMINI_DAILY_LIMIT: ${GEMINI_DAILY_LIMIT:-2000}
     volumes:
       - pinpoint-data:/data
     ports:
@@ -28,6 +34,10 @@ services:
     environment:
       # the site's address, so only it may open party connections
       ORIGINS: ${SITE_URL:-http://localhost:3000}
+      # bots chat with Gemini when this is set (canned lines otherwise)
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      GEMINI_DAILY_LIMIT: ${GEMINI_DAILY_LIMIT:-2000}
     ports:
       - "4000:4000"
 

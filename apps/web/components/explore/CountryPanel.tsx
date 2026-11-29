@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Segmented } from '@pinpoint/ui';
 import type { CountryIndexItem } from '@/lib/countries';
 import { LAYERS, loadCategories, loadLatest, useLoaded, type NumLayer } from '@/lib/layers';
+import { AskGuide, useGuideOn } from '../AskGuide';
 
 const SERIES_ROWS = ['gdp', 'gdp_pc', 'gdp_growth', 'hdi', 'life', 'internet', 'co2_pc'] as const;
 const INCOME_LABEL = { low: 'Low income', 'lower-middle': 'Lower-middle income', 'upper-middle': 'Upper-middle income', high: 'High income' } as const;
@@ -50,7 +51,8 @@ export function CountryPanel({
   onClose: () => void;
   onSelect: (code: string) => void;
 }) {
-  const [tab, setTab] = useState<'overview' | 'sources'>('overview');
+  const [tab, setTab] = useState<'overview' | 'ask' | 'sources'>('overview');
+  const guide = useGuideOn();
   const latest = useLoaded(loadLatest);
   const cats = useLoaded(loadCategories);
   useEffect(() => setTab('overview'), [country?.code]);
@@ -88,6 +90,7 @@ export function CountryPanel({
                 onChange={setTab}
                 options={[
                   { value: 'overview', label: 'Overview' },
+                  ...(guide ? [{ value: 'ask' as const, label: 'Ask Pip' }] : []),
                   { value: 'sources', label: 'Sources' },
                 ]}
               />
@@ -196,6 +199,10 @@ export function CountryPanel({
                   )}
                 </div>
               </>
+            ) : tab === 'ask' ? (
+              <div className="mt-3">
+                <AskGuide code={c.code} name={c.name} compact />
+              </div>
             ) : (
               <ul className="mt-3">
                 {SOURCES.map((s) => (

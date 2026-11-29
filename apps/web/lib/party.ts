@@ -1,7 +1,7 @@
 'use client';
 import { io, type Socket } from 'socket.io-client';
 import { create } from 'zustand';
-import type { PartyAck, PartyAnswer, PartySettings, PartyState, PartyVote } from '@pinpoint/game';
+import type { PartyAck, PartyAnswer, PartyBotLevel, PartySettings, PartyState, PartyVote } from '@pinpoint/game';
 import { currentLook } from './look';
 
 /** what you wear, sent along when you join */
@@ -123,6 +123,7 @@ export const party = {
   answer: (a: PartyAnswer) => emit('answer', a),
   chat: (text: string) => emit('chat', text),
   kick: (id: string) => emit('kick', id),
+  addBot: (level: PartyBotLevel) => emit('bot:add', level),
 };
 
 /** the server's clock, from this one */

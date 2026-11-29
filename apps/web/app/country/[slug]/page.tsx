@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ClayFlag } from '@/components/ClayFlag';
 import { SITE_URL, serverCountries } from '@/lib/serverData';
+import { CountryGuide } from '@/components/AskGuide';
 
 /*
  * One page per country, built ahead of time: the facts people search for, with sources,
@@ -103,6 +104,8 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
         <Fact label="Neighbours">{neighbours.length ? neighbours.length : 'None by land'}</Fact>
         {c.income && <Fact label="Income group">{c.income.replace('-', ' ')}</Fact>}
       </dl>
+
+      <CountryGuide code={c.code} name={c.name} />
 
       {neighbours.length > 0 && (
         <>
