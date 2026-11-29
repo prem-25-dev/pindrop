@@ -14,12 +14,16 @@ Both images run `npm run data` during the build. That generates the flags and th
 1. **Create a resource:** in Coolify, add a new resource of type **Docker Compose**. Point it at the GitHub repository `prem-25-dev/pindrop`, branch `main`, compose file `docker-compose.yml`.
 2. **Set the environment variables** on the resource:
    - `SITE_URL=https://pinpoint.example.com` (your main domain)
-   - `REALTIME_URL=https://party.pinpoint.example.com` (the party server's domain)
+   - `REALTIME_URL=https://pinpoint-party.example.com` (the party server's domain)
 3. **Set the domains:**
    - service `web`: `https://pinpoint.example.com`, port 3000
-   - service `realtime`: `https://party.pinpoint.example.com`, port 4000
+   - service `realtime`: `https://pinpoint-party.example.com`, port 4000
+
+   In Coolify, write the port after the domain so the proxy knows which container port to use: `https://pinpoint.example.com:3000` and `https://pinpoint-party.example.com:4000`. Visitors still use the plain address.
 
    Coolify's proxy (Traefik) issues the HTTPS certificates. WebSockets work through it without extra settings.
+
+   **Behind Cloudflare:** its free certificate only covers one level of subdomain, so use names like `pinpoint-party.example.com`, not `party.pinpoint.example.com`. Set Cloudflare's SSL mode to **Full (strict)**.
 4. **Point DNS:** add A records for both names at the server.
 5. **Deploy.**
 

@@ -28,8 +28,10 @@ services:
       GEMINI_DAILY_LIMIT: ${GEMINI_DAILY_LIMIT:-2000}
     volumes:
       - pinpoint-data:/data
-    ports:
-      - "3000:3000"
+    # Coolify's proxy reaches the container on its internal network: no host port, so nothing clashes
+    # with other apps on the server (for plain docker compose on a laptop, add ports: ["3000:3000"])
+    expose:
+      - "3000"
 
   realtime:
     build:
@@ -43,8 +45,8 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-}
       GEMINI_DAILY_LIMIT: ${GEMINI_DAILY_LIMIT:-2000}
-    ports:
-      - "4000:4000"
+    expose:
+      - "4000"
 
 volumes:
   # accounts and saved progress
