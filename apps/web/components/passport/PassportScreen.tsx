@@ -8,6 +8,8 @@ import { Book, ClayRelief, COVER, PAD, Paper, viewOf } from './Book';
 import { useHistory } from '@/lib/history';
 import { badgesFrom, ratingFrom, standingsFrom } from '@/lib/progress';
 import { BadgesPage, RankPage } from './ProgressPages';
+import { RecordPage } from './RecordPage';
+import { useAccount } from '@/lib/account';
 import { StampQuiz } from './StampQuiz';
 import { ITEM, coverOf, type CoverPalette } from '@/lib/shop';
 import { useWallet } from '@/lib/wallet';
@@ -16,7 +18,7 @@ import { StampArt } from './Stamps';
 
 const PER_PAGE = 6;
 /** page index of the first stamp page (cover, data page, badges, rank come first) */
-const FIRST_STAMP = 4;
+const FIRST_STAMP = 5;
 
 /** book size from the window: a spread on wide screens, one page on phones */
 function useBookSize() {
@@ -181,6 +183,7 @@ const pad = (s: string, n: number) => (s + '<'.repeat(n)).slice(0, n);
 function DataPage({ byCode, list, stampCount, pw }: { byCode: Map<string, CountryIndexItem>; list: CountryIndexItem[]; stampCount: number; pw: number }) {
   const { name, home, color, issued, number, setProfile } = usePassport();
   const look = useLook();
+  const account = useAccount((a) => a.user);
   const colors = useAvatarColors();
   const [edit, setEdit] = useState(false);
   const homeC = home ? byCode.get(home) : undefined;
@@ -234,7 +237,18 @@ function DataPage({ byCode, list, stampCount, pw }: { byCode: Map<string, Countr
                 ))}
               </div>
             </div>
-            <p className="text-[10px] font-bold text-[#8a7350]">Saved on this device. It moves to your account when sign-in arrives.</p>
+            <p className="text-[10px] font-bold text-[#8a7350]">
+              {account ? (
+                <>
+                  Saved to your account.{' '}
+                  <a href="/welcome" className="underline underline-offset-2">
+                    Edit handle, birthday and bio
+                  </a>
+                </>
+              ) : (
+                'Saved on this device. Sign in to keep it on every device.'
+              )}
+            </p>
           </div>
         ) : (
           <>
@@ -248,8 +262,7 @@ function DataPage({ byCode, list, stampCount, pw }: { byCode: Map<string, Countr
                 <span className="pointer-events-none absolute inset-0 opacity-40 mix-blend-overlay" style={{ background: 'linear-gradient(115deg, transparent 20%, #8ef 35%, #f9c 50%, #ff9 62%, transparent 75%)' }} aria-hidden />
               </div>
               <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-2 gap-y-2">
-                {field('Type', 'P')}
-                {field('Code', 'PPT')}
+                <div className="col-span-2">{field('Handle', account?.handle ? `@${account.handle}` : 'Guest traveller')}</div>
                 <div className="col-span-2">{field('Passport no.', <span className="font-mono">{number}</span>)}</div>
                 <div className="col-span-2">{field('Name', name || 'Traveller')}</div>
                 <div className="col-span-2">
@@ -269,10 +282,13 @@ function DataPage({ byCode, list, stampCount, pw }: { byCode: Map<string, Countr
               </div>
             </div>
             <div className="mt-3 grid grid-cols-3 gap-2">
+              {field('Date of birth', account?.birthday ? fmt(account.birthday) : '–')}
               {field('Issued', fmt(issued))}
-              {field('Authority', 'PINPOINT')}
               {field('Stamps', String(stampCount))}
             </div>
+            {account?.bio && (
+              <p className="mt-2 line-clamp-2 text-[11px] font-bold italic leading-snug text-[#4a3b26]">&ldquo;{account.bio}&rdquo;</p>
+            )}
             <div className="mt-3">
               <p className="text-[8px] font-extrabold uppercase tracking-wider text-[#8a7350]">Signature</p>
               <p className="truncate text-[22px] leading-none text-[#26314f]" style={{ fontFamily: '"Segoe Script","Brush Script MT","Snell Roundhand",cursive', rotate: '-3deg' }}>
@@ -412,9 +428,9 @@ export function PassportScreen() {
   const rating = useMemo(() => ratingFrom(games), [games]);
   const standings = useMemo(() => standingsFrom(games), [games]);
 
-  // an odd number of stamp pages keeps the last page on the right of a spread
+  // with five pages before the stamps, an even number of stamp pages keeps the last page on the right of a spread
   let stampPages = Math.max(3, Math.ceil(ordered.length / PER_PAGE));
-  if (stampPages % 2 === 0) stampPages++;
+  if (stampPages % 2 === 1) stampPages++;
   const counts = { entry: 0, postage: 0, tag: 0 } as Record<StampTier, number>;
   ordered.forEach((s) => counts[s.tier]++);
 
@@ -423,6 +439,7 @@ export function PassportScreen() {
     <DataPage key="data" byCode={byCode} list={list} stampCount={ordered.length} pw={pw} />,
     <BadgesPage key="badges" badges={badges} n={2} pw={pw} />,
     <RankPage key="rank" rating={rating} standings={standings} games={games} n={3} pw={pw} />,
+    <RecordPage key="record" games={games} stamps={ordered} byCode={byCode} n={4} />,
     ...Array.from({ length: stampPages }, (_, i) => (
       <StampPage key={`s${i}`} stamps={ordered.slice(i * PER_PAGE, (i + 1) * PER_PAGE)} n={i + FIRST_STAMP} byCode={byCode} world={world} pw={pw} first={i === 0} />
     )),
@@ -472,6 +489,9 @@ export function PassportScreen() {
           </button>
           <button onClick={() => go(3)} className="clay clay-interactive clay-focus rounded-full px-4 py-2 text-sm font-extrabold text-[var(--ink-2)]" data-elev="1">
             Rank
+          </button>
+          <button onClick={() => go(4)} className="clay clay-interactive clay-focus rounded-full px-4 py-2 text-sm font-extrabold text-[var(--ink-2)]" data-elev="1">
+            Record
           </button>
           <button onClick={() => go(FIRST_STAMP)} className="clay clay-interactive clay-focus rounded-full px-4 py-2 text-sm font-extrabold text-[var(--ink-2)]" data-elev="1">
             Stamps

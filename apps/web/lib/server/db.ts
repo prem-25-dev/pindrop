@@ -59,7 +59,8 @@ export function getDb(): DatabaseSync {
   `);
   // columns added after the first release
   const cols = new Set((db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name));
-  for (const [name, type] of [['handle', 'TEXT'], ['color', 'TEXT'], ['hat', 'TEXT'], ['glasses', 'TEXT'], ['title', 'TEXT'], ['home', 'TEXT']] as const) {
+  const added = [['handle', 'TEXT'], ['color', 'TEXT'], ['hat', 'TEXT'], ['glasses', 'TEXT'], ['title', 'TEXT'], ['home', 'TEXT'], ['bio', 'TEXT'], ['birthday', 'TEXT'], ['onboarded', 'INTEGER']] as const;
+  for (const [name, type] of added) {
     if (!cols.has(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
   }
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_handle ON users (handle COLLATE NOCASE)');
@@ -79,6 +80,12 @@ export interface UserRow {
   glasses: string | null;
   title: string | null;
   home: string | null;
+  /** a line about yourself, shown on your passport and profile card */
+  bio: string | null;
+  /** YYYY-MM-DD, private: only used to wish you a happy birthday */
+  birthday: string | null;
+  /** 1 once the first-time profile setup is done */
+  onboarded: number | null;
 }
 
 /** what anyone may see about a player */
@@ -138,6 +145,16 @@ export const users = {
   linkGoogle: (id: string, sub: string) => getDb().prepare('UPDATE users SET google_sub = ? WHERE id = ?').run(sub, id),
   rename: (id: string, name: string) => getDb().prepare('UPDATE users SET name = ? WHERE id = ?').run(name, id),
   remove: (id: string) => getDb().prepare('DELETE FROM users WHERE id = ?').run(id),
+  /** the profile setup: any of these, plus marking the setup done */
+  setProfile: (id: string, p: { home?: string | null; bio?: string | null; birthday?: string | null; onboarded?: boolean }) => {
+    const sets: string[] = [];
+    const args: (string | number | null)[] = [];
+    if (p.home !== undefined) (sets.push('home = ?'), args.push(p.home));
+    if (p.bio !== undefined) (sets.push('bio = ?'), args.push(p.bio));
+    if (p.birthday !== undefined) (sets.push('birthday = ?'), args.push(p.birthday));
+    if (p.onboarded) sets.push('onboarded = 1');
+    if (sets.length) getDb().prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).run(...args, id);
+  },
 };
 
 export const profiles = {

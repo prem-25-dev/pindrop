@@ -96,7 +96,19 @@ export function currentUser(req: NextRequest): UserRow | null {
 }
 
 /** what the browser is told about the signed-in user */
-export const publicUser = (u: UserRow) => ({ id: u.id, email: u.email, name: u.name, handle: u.handle ?? '', home: u.home, google: !!u.google_sub, password: !!u.password_hash, since: u.created_at });
+export const publicUser = (u: UserRow) => ({
+  id: u.id,
+  email: u.email,
+  name: u.name,
+  handle: u.handle ?? '',
+  home: u.home,
+  bio: u.bio ?? '',
+  birthday: u.birthday,
+  onboarded: !!u.onboarded,
+  google: !!u.google_sub,
+  password: !!u.password_hash,
+  since: u.created_at,
+});
 
 /* ---------------- request guards ---------------- */
 

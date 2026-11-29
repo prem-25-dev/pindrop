@@ -59,11 +59,25 @@ export function AccountScreen() {
           <p className="mt-1 truncate text-sm font-bold text-[var(--ink-2)]">
             @{user.handle} · {user.email}
           </p>
+          {(user.home || user.bio) && (
+            <p className="mt-1 text-sm font-bold">
+              {user.home && (
+                <span className="mr-2 inline-flex items-center gap-1.5 align-middle">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/flags/thumb/${user.home.toLowerCase()}.webp`} alt="" width={20} height={15} className="h-[15px] w-5 rounded-[3px] object-cover" />
+                </span>
+              )}
+              {user.bio}
+            </p>
+          )}
           <p className="text-xs font-bold text-[var(--ink-3)]">
             Signed in with {user.google && user.password ? 'Google and a password' : user.google ? 'Google' : 'email'} · member since {new Date(user.since).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}
           </p>
           <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
-            <Link href="/customize" className="clay-tint tint-accent clay-focus inline-flex h-10 items-center rounded-full px-5 text-sm font-black">
+            <Link href="/welcome" className="clay-tint tint-accent clay-focus inline-flex h-10 items-center rounded-full px-5 text-sm font-black">
+              Edit profile
+            </Link>
+            <Link href="/customize" className="clay clay-interactive clay-focus inline-flex h-10 items-center rounded-full px-5 text-sm font-black" data-elev="1">
               Customise
             </Link>
             <Link href="/passport" className="clay clay-interactive clay-focus inline-flex h-10 items-center rounded-full px-5 text-sm font-black" data-elev="1">

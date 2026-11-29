@@ -9,26 +9,23 @@ import { Header } from './Header';
 import { Palette } from './Palette';
 import { RewardWatcher } from './RewardWatcher';
 import { Tour } from './Tour';
+import { AccountWatcher } from './account/AccountWatcher';
+import { WelcomeGate } from './account/WelcomeGate';
 import { WorldBackdrop } from './WorldBackdrop';
 
+// the one place for the main sections (the top bar only has search, coins, account and settings)
 const DOCK: DockItem[] = [
   { id: 'home', label: 'Home', href: '/', icon: <ClayIcon name="home" /> },
+  { id: 'play', label: 'Games', href: '/play', icon: <ClayIcon name="play" /> },
   { id: 'party', label: 'Party', href: '/party', icon: <ClayIcon name="party" /> },
   { id: 'explore', label: 'Explore', href: '/explore', icon: <ClayIcon name="explore" /> },
+  { id: 'leaderboard', label: 'Leaderboard', href: '/leaderboard', icon: <ClayIcon name="trophy" /> },
   // the passport is the player's profile
   { id: 'passport', label: 'Passport', href: '/passport', icon: <ClayIcon name="passport" /> },
-  { id: 'leaderboard', label: 'Leaderboard', href: '/leaderboard', icon: <ClayIcon name="trophy" /> },
-  { id: 'play', label: 'Games', href: '/play', icon: <ClayIcon name="play" /> },
 ];
 
-// phones: five tabs fit comfortably, leaderboard stays reachable from Games and the home grid
-const TABS: DockItem[] = [
-  { id: 'home', label: 'Home', href: '/', icon: <ClayIcon name="home" /> },
-  { id: 'party', label: 'Party', href: '/party', icon: <ClayIcon name="party" /> },
-  { id: 'explore', label: 'Explore', href: '/explore', icon: <ClayIcon name="explore" /> },
-  { id: 'passport', label: 'Passport', href: '/passport', icon: <ClayIcon name="passport" /> },
-  { id: 'play', label: 'Games', href: '/play', icon: <ClayIcon name="play" /> },
-];
+// phones: the same sections as tabs
+const TABS: DockItem[] = DOCK.map((d) => (d.id === 'leaderboard' ? { ...d, label: 'Ranks' } : d));
 
 function activeIdFor(path: string) {
   if (path === '/') return 'home';
@@ -66,6 +63,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {!focus && <TabBar items={TABS} activeId={active === 'guess-flag' || active === 'pin-drop' ? 'play' : active} Link={Link} />}
       <Palette />
       <Tour />
+      <WelcomeGate />
+      <AccountWatcher />
       <RewardWatcher />
     </>
   );

@@ -2,7 +2,10 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { ClayButton, ClayIcon, type ClayIconName } from '@pinpoint/ui';
+import { usePathname } from 'next/navigation';
+import { useAccount } from '@/lib/account';
 import { useSettings } from '@/lib/settings';
+import { useWelcome } from '@/lib/welcome';
 
 const STEPS: { icon: ClayIconName; title: string; body: string }[] = [
   { icon: 'home', title: 'Your dock', body: 'Everything lives in the dock: Explore, Games, Party and your Passport. Pin your favourite games there too.' },
@@ -24,7 +27,12 @@ export function Tour() {
     if (!tourDone) setStep(0);
   }, [tourDone]);
 
-  const show = ready && !tourDone;
+  // after the welcome (and, for a new account, the profile setup) are out of the way
+  const path = usePathname();
+  const welcomed = useWelcome((w) => w.seen);
+  const account = useAccount((a) => a);
+  const settled = welcomed === true && account.status !== 'loading' && (account.status === 'guest' || !!account.user?.onboarded) && path !== '/welcome';
+  const show = ready && !tourDone && settled;
   const s = STEPS[step];
   const last = step === STEPS.length - 1;
 

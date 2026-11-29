@@ -17,6 +17,11 @@ export interface AccountUser {
   name: string;
   handle: string;
   home: string | null;
+  bio: string;
+  /** YYYY-MM-DD, private */
+  birthday: string | null;
+  /** the first-time profile setup is done */
+  onboarded: boolean;
   google: boolean;
   password: boolean;
   since: string;
@@ -234,10 +239,17 @@ export async function deleteAccount() {
 
 export const syncNow = () => save();
 
-/** change your @handle or display name on the account */
-export async function updateAccount(patch: { handle?: string; name?: string }) {
+/** change your profile on the account: name, @handle, home country, bio, birthday, or finish the setup */
+export async function updateAccount(patch: { handle?: string; name?: string; home?: string | null; bio?: string; birthday?: string | null; onboarded?: boolean }) {
   const r = await call<{ user: AccountUser }>('/api/auth/me', { method: 'PATCH', body: JSON.stringify(patch) });
-  if (r.ok) useAccount.setState({ user: r.user });
+  if (r.ok) {
+    useAccount.setState({ user: r.user });
+    // the passport shows the same name and home country
+    const p: Parameters<ReturnType<typeof usePassport.getState>['setProfile']>[0] = {};
+    if (patch.name !== undefined) p.name = r.user.name;
+    if (patch.home !== undefined) p.home = r.user.home;
+    if (Object.keys(p).length) usePassport.getState().setProfile(p);
+  }
   return r;
 }
 
