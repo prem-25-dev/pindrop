@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
-import { profiles, users } from '@/lib/server/db';
+import { PASSPORT_RE, profiles, users } from '@/lib/server/db';
 import { ITEM } from '@/lib/shop';
+import { isEye, isMouth } from '@/lib/face';
 import { cleanName, currentUser, json, sameOrigin } from '@/lib/server/auth';
 
 export const runtime = 'nodejs';
@@ -31,7 +32,9 @@ export async function PUT(req: NextRequest) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return json({ error: 'Bad request' }, 400);
   profiles.put(user.id, JSON.stringify(data));
   // keep the public card (boards, friends) in step with the passport and what is worn
-  const d = data as { passport?: { name?: unknown; color?: unknown; home?: unknown }; wallet?: { equipped?: Record<string, unknown> } };
+  const d = data as { passport?: { name?: unknown; color?: unknown; home?: unknown; number?: unknown; eyes?: unknown; mouth?: unknown }; wallet?: { equipped?: Record<string, unknown> } };
+  // the passport number is the account's friend code
+  if (typeof d.passport?.number === 'string' && PASSPORT_RE.test(d.passport.number) && d.passport.number !== user.passport_no) users.setPassport(user.id, d.passport.number);
   const eq = d.wallet?.equipped ?? {};
   const wear = (id: unknown) => (typeof id === 'string' ? (ITEM.get(id)?.value ?? null) : null);
   users.setLook(user.id, {
@@ -41,6 +44,8 @@ export async function PUT(req: NextRequest) {
     glasses: wear(eq.glasses),
     title: wear(eq.title),
     home: typeof d.passport?.home === 'string' && /^[A-Z]{2}$/.test(d.passport.home) ? d.passport.home : null,
+    eyes: isEye(d.passport?.eyes) ? d.passport.eyes : null,
+    mouth: isMouth(d.passport?.mouth) ? d.passport.mouth : null,
   });
   return json({ ok: true });
 }

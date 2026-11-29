@@ -39,7 +39,7 @@ export function ModeCard({ mode, size = 'md', index = 0 }: { mode: Mode; size?: 
       <Link
         href={mode.href}
         aria-label={`${mode.title}. ${mode.blurb}${mode.status === 'soon' ? ` Coming in ${mode.milestone}.` : ''}`}
-        className={`clay-tint clay-focus group relative flex h-full flex-col justify-end overflow-hidden p-5 transition-transform duration-300 hover:-translate-y-1.5 sm:p-6 ${big ? 'min-h-[260px] sm:min-h-[300px]' : 'min-h-[230px]'}`}
+        className={`clay-tint clay-focus group relative flex h-full flex-col justify-end overflow-hidden p-4 transition-transform duration-300 hover:-translate-y-1.5 sm:p-6 ${big ? 'min-h-[190px] sm:min-h-[300px]' : 'min-h-[150px] sm:min-h-[230px]'}`}
         style={style}
       >
         {/* playful texture: dotted grid fading out, plus a soft light blob behind the art */}
@@ -56,7 +56,7 @@ export function ModeCard({ mode, size = 'md', index = 0 }: { mode: Mode; size?: 
         <span aria-hidden className="pointer-events-none absolute -right-8 -top-10 h-52 w-52 rounded-full bg-white/25 blur-2xl" />
 
         {/* chips */}
-        <div className="absolute left-5 top-5 flex flex-wrap gap-1.5 sm:left-6 sm:top-6">
+        <div className="absolute left-4 top-4 flex flex-wrap gap-1.5 sm:left-6 sm:top-6">
           <span className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider ${dark ? 'bg-black/10' : 'bg-white/20'}`}>
             {kindLabel(mode)}
           </span>
@@ -68,7 +68,7 @@ export function ModeCard({ mode, size = 'md', index = 0 }: { mode: Mode; size?: 
         {/* the illustration */}
         <motion.div
           aria-hidden
-          className={`pointer-events-none absolute ${big ? '-right-3 -top-5 h-[170px] w-[170px] sm:h-[230px] sm:w-[230px]' : '-right-3 -top-4 h-[148px] w-[148px]'} [&>*]:h-full [&>*]:w-full`}
+          className={`pointer-events-none absolute ${big ? '-right-2 -top-3 h-[120px] w-[120px] sm:-right-3 sm:-top-5 sm:h-[230px] sm:w-[230px]' : '-right-2 -top-2 h-[96px] w-[96px] sm:-right-3 sm:-top-4 sm:h-[148px] sm:w-[148px]'} [&>*]:h-full [&>*]:w-full`}
           style={{ filter: `drop-shadow(0 18px 22px ${deep}aa)` }}
           initial={false}
           whileHover={reduce ? undefined : { rotate: -6, scale: 1.06 }}
@@ -81,18 +81,18 @@ export function ModeCard({ mode, size = 'md', index = 0 }: { mode: Mode; size?: 
         </motion.div>
 
         {/* text + play */}
-        <div className="relative flex items-end justify-between gap-4 pt-24">
+        <div className="relative flex items-end justify-between gap-4 pt-12 sm:pt-24">
           <div className="max-w-[30ch]">
-            <h3 className={`font-black leading-tight tracking-tight ${big ? 'text-3xl sm:text-4xl' : 'text-2xl'}`} style={{ textShadow: dark ? 'none' : `0 2px 10px ${deep}` }}>
+            <h3 className={`font-black leading-tight tracking-tight ${big ? 'text-2xl sm:text-4xl' : 'text-xl sm:text-2xl'}`} style={{ textShadow: dark ? 'none' : `0 2px 10px ${deep}` }}>
               {mode.title}
             </h3>
-            <p className={`mt-1.5 font-bold leading-snug ${big ? 'text-base' : 'text-sm'}`} style={{ opacity: dark ? 0.78 : 0.9 }}>
+            <p className={`mt-1 line-clamp-2 font-bold leading-snug sm:mt-1.5 ${big ? 'text-sm sm:text-base' : 'text-[13px] sm:text-sm'}`} style={{ opacity: dark ? 0.78 : 0.9 }}>
               {mode.blurb}
             </p>
           </div>
           <span
             aria-hidden
-            className={`flex shrink-0 items-center justify-center rounded-full transition-transform duration-300 group-hover:scale-110 group-active:scale-95 ${big ? 'h-14 w-14' : 'h-12 w-12'}`}
+            className={`flex shrink-0 items-center justify-center rounded-full transition-transform duration-300 group-hover:scale-110 group-active:scale-95 ${big ? 'h-12 w-12 sm:h-14 sm:w-14' : 'h-10 w-10 sm:h-12 sm:w-12'}`}
             style={{
               background: 'linear-gradient(145deg, #ffffff, #f1ecf7)',
               boxShadow: `inset 3px 3px 6px #fff, inset -4px -4px 8px rgba(0,0,0,.12), 0 10px 18px -6px ${deep}`,

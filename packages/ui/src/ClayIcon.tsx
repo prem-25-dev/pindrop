@@ -15,7 +15,7 @@ import { useId, type ReactNode } from 'react';
 export type ClayRole = 'accent' | 'c2' | 'c3' | 'c4' | 'warn' | 'neutral';
 export type ClayIconName =
   | 'home' | 'explore' | 'flag' | 'pin' | 'region' | 'party' | 'passport' | 'trophy'
-  | 'profile' | 'search' | 'settings' | 'daily' | 'silhouette' | 'hop' | 'rarity' | 'play';
+  | 'profile' | 'search' | 'settings' | 'daily' | 'silhouette' | 'hop' | 'rarity' | 'play' | 'shop';
 export type ClayIconVariant = 'tile' | 'object' | 'bare';
 
 type U = (k: string) => string;
@@ -280,6 +280,35 @@ const ICONS: Record<ClayIconName, { tile: [string, string, string]; draw: (u: U)
         <rect x="28" y="45.7" width="8" height="2.6" rx=".8" fill={ref(u, 'g')} />
         <path d={star(32, 24.2, 4.4, 1.9)} fill="#fff" opacity=".92" />
         <rect x="24.6" y="17" width="2.1" height="11" rx="1.05" fill="#fff" opacity=".6" filter={ref(u, 'blur1')} />
+      </>
+    ),
+  },
+
+  shop: {
+    tile: ['#FFB3D1', '#F25C9A', '#C02C6B'],
+    draw: (u) => (
+      <>
+        <defs>
+          <LG id={u('bag')} x1={0} y1={0} x2={1} y2={1} stops={[[0, '#FFF1B8'], [0.45, '#FFC93D'], [1, '#E08A00']]} />
+          <LG id={u('side')} stops={[[0, '#E39A12'], [1, '#B86A00']]} />
+          <RG id={u('coin')} cx={0.38} cy={0.32} r={0.75} stops={[[0, '#FFFBE0'], [0.5, '#FFD34D'], [1, '#D08A06']]} />
+        </defs>
+        <Shadow u={u} cx={32} cy={53} rx={15} ry={2.4} />
+        {/* handles */}
+        <path d="M25 24v-4.5a7 7 0 0 1 14 0V24" fill="none" stroke="#8C4A00" strokeWidth="3.4" strokeLinecap="round" />
+        <path d="M25 24v-4.5a7 7 0 0 1 14 0V24" fill="none" stroke="#FFE3A0" strokeWidth="1.2" strokeLinecap="round" opacity=".55" />
+        {/* the bag */}
+        <path d="M17.5 23.5h29l-2.2 25.2a3 3 0 0 1-3 2.8H22.7a3 3 0 0 1-3-2.8Z" fill={ref(u, 'bag')} />
+        <path d="M43.6 23.5h2.9l-2.2 25.2a3 3 0 0 1-3 2.8h-1.4a3 3 0 0 0 2.5-2.8Z" fill={ref(u, 'side')} opacity=".7" />
+        <path d="M17.5 23.5h29l-.3 3.2H17.8Z" fill="#FFF6D2" opacity=".75" />
+        <circle cx="25" cy="27.6" r="1.6" fill="#8C4A00" />
+        <circle cx="39" cy="27.6" r="1.6" fill="#8C4A00" />
+        {/* a coin on the front */}
+        <circle cx="32" cy="39" r="6.6" fill={ref(u, 'coin')} />
+        <circle cx="32" cy="39" r="4.6" fill="none" stroke="#C17C04" strokeWidth="1" opacity=".7" />
+        <path d={star(32, 39.2, 3, 1.3)} fill="#fff" opacity=".9" />
+        <rect x="20.6" y="29" width="2.2" height="15" rx="1.1" fill="#fff" opacity=".55" filter={ref(u, 'blur1')} />
+        <path d={sparkle(47, 18, 3)} fill="#fff" opacity=".9" />
       </>
     ),
   },

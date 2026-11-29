@@ -78,3 +78,6 @@ body { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) {
   .name-all-pop, .name-all-shake { animation: none; }
 }
+
+/* grid items may shrink below their content's width, so nothing pushes a phone screen sideways */
+.grid > * { min-width: 0; }

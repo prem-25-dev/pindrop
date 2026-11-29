@@ -21,7 +21,7 @@ export function LoginScreen() {
   return (
     <div className="mx-auto grid max-w-4xl items-center gap-6 pb-10 pt-4 md:grid-cols-[1fr_minmax(0,420px)]">
       <div className="hidden flex-col items-center text-center md:flex">
-        <Avatar color={look.color} size={160} mood="happy" hat={look.hat} glasses={look.glasses} />
+        <Avatar color={look.color} size={160} mood="happy" hat={look.hat} glasses={look.glasses} eyes={look.eyes} mouth={look.mouth} />
         <h1 className="mt-4 text-3xl font-black tracking-tight">Keep your passport safe</h1>
         <p className="mt-2 max-w-xs font-bold text-[var(--ink-2)]">Sign in to keep your stamps, coins, items and stats on every device. Everything you have on this device comes with you.</p>
       </div>

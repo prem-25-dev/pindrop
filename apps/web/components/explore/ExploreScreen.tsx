@@ -164,6 +164,15 @@ export function ExploreScreen() {
     [list, layer, groupId, scope.id],
   );
   const group = cats?.groups.find((g) => g.id === groupId);
+  const [more, setMore] = useState(false);
+  // phones: the whole world is a thin strip, so start closer in (once, when nothing is picked)
+  const zoomedIn = useRef(false);
+  useEffect(() => {
+    if (zoomedIn.current || !world || !list || scope.view || selected || window.innerWidth >= 640) return;
+    zoomedIn.current = true;
+    const t = setTimeout(() => mapRef.current?.zoomBy(2.2), 150);
+    return () => clearTimeout(t);
+  }, [world, list, scope.view, selected]);
 
   if (!mounted) return null;
 
@@ -187,7 +196,7 @@ export function ExploreScreen() {
 
       {/* controls */}
       <div
-        className="clay fixed left-3 top-[72px] z-10 max-h-[calc(100dvh-190px)] w-[min(330px,calc(100vw-24px))] overflow-y-auto overscroll-contain p-3 sm:left-4"
+        className="clay fixed inset-x-3 top-[72px] z-10 max-h-[calc(100dvh-190px)] overflow-y-auto overscroll-contain p-2 sm:inset-x-auto sm:left-4 sm:w-[330px] sm:p-3"
         data-elev="3"
         style={{ borderRadius: 'var(--radius)' }}
       >
@@ -202,13 +211,28 @@ export function ExploreScreen() {
               { value: 'data', label: 'Data' },
             ]}
           />
-          <button onClick={openPalette} className="clay clay-interactive clay-focus rounded-full px-3 py-1.5 text-xs font-extrabold text-[var(--ink-2)]" data-elev="1">
-            Find a country
+          {/* phones: the region is a dropdown, not seven chips */}
+          <label className="min-w-0 flex-1 sm:hidden">
+            <span className="sr-only">Region</span>
+            <select value={scope.id} onChange={(e) => setQuery({ scope: e.target.value === 'world' ? null : e.target.value })} className={`${selectCls} h-9 py-0 text-xs`} style={chevron} data-elev="1">
+              {SCOPES.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button onClick={openPalette} aria-label="Find a country" className="clay clay-interactive clay-focus flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-extrabold text-[var(--ink-2)] sm:px-3" data-elev="1">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden>
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <span className="hidden sm:inline">Find a country</span>
           </button>
         </div>
 
         {/* continent scope */}
-        <div className="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Show">
+        <div className="mt-3 hidden flex-wrap gap-1.5 sm:flex" role="radiogroup" aria-label="Show">
           {SCOPES.map((s) => (
             <button
               key={s.id}
@@ -287,6 +311,10 @@ export function ExploreScreen() {
                 </div>
               )}
 
+              <button onClick={() => setMore((m) => !m)} aria-expanded={more} className="clay-focus mt-2 w-full rounded-full py-1 text-xs font-extrabold text-[var(--ink-3)] sm:hidden">
+                {more ? 'Hide legend and rankings ▴' : 'Legend and rankings ▾'}
+              </button>
+              <div className={more ? '' : 'hidden sm:block'}>
               {/* legend */}
               <div className="mt-3">
                 {layer.kind === 'num' && scale && (
@@ -395,6 +423,7 @@ export function ExploreScreen() {
                     )}
                   </ol>
                 )}
+              </div>
               </div>
             </motion.div>
           )}

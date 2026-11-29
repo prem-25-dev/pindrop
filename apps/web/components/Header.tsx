@@ -195,7 +195,7 @@ function AccountButton() {
   if (status === 'signed-in') {
     return (
       <Link href="/account" className="clay-focus grid h-10 w-10 place-items-center rounded-full" aria-label="Your account">
-        <Avatar color={look.color} size={34} mood="happy" hat={look.hat} glasses={look.glasses} />
+        <Avatar color={look.color} size={34} mood="happy" hat={look.hat} glasses={look.glasses} eyes={look.eyes} mouth={look.mouth} />
       </Link>
     );
   }

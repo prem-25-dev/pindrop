@@ -20,12 +20,13 @@ const DOCK: DockItem[] = [
   { id: 'party', label: 'Party', href: '/party', icon: <ClayIcon name="party" /> },
   { id: 'explore', label: 'Explore', href: '/explore', icon: <ClayIcon name="explore" /> },
   { id: 'leaderboard', label: 'Leaderboard', href: '/leaderboard', icon: <ClayIcon name="trophy" /> },
+  { id: 'shop', label: 'Shop', href: '/shop', icon: <ClayIcon name="shop" /> },
   // the passport is the player's profile
   { id: 'passport', label: 'Passport', href: '/passport', icon: <ClayIcon name="passport" /> },
 ];
 
-// phones: the same sections as tabs
-const TABS: DockItem[] = DOCK.map((d) => (d.id === 'leaderboard' ? { ...d, label: 'Ranks' } : d));
+// phones: six tabs fit; the shop is the coin counter in the top bar
+const TABS: DockItem[] = DOCK.filter((d) => d.id !== 'shop').map((d) => (d.id === 'leaderboard' ? { ...d, label: 'Ranks' } : d));
 
 function activeIdFor(path: string) {
   if (path === '/') return 'home';

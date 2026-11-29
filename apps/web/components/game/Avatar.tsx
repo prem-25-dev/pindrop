@@ -4,12 +4,137 @@ import { useId } from 'react';
 
 export type Mood = 'idle' | 'thinking' | 'happy' | 'sad';
 
+import { isEye, isMouth, type EyeStyle, type MouthStyle } from '@/lib/face';
+export { EYE_STYLES, MOUTH_STYLES, isEye, isMouth } from '@/lib/face';
+
+const INK = '#1f1a33';
+const starPts = (cx: number, cy: number, R: number, r: number) =>
+  Array.from({ length: 10 }, (_, i) => {
+    const k = i % 2 ? r : R;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    return `${(cx + k * Math.cos(a)).toFixed(2)},${(cy + k * Math.sin(a)).toFixed(2)}`;
+  }).join(' ');
+const heart = (cx: number, cy: number) => `M${cx} ${cy + 3} C${cx - 5} ${cy - 0.5} ${cx - 2.6} ${cy - 4.4} ${cx} ${cy - 1.6} C${cx + 2.6} ${cy - 4.4} ${cx + 5} ${cy - 0.5} ${cx} ${cy + 3} Z`;
+
+function Eyes({ kind }: { kind: EyeStyle }) {
+  const pair = (draw: (cx: number) => React.ReactNode) => (
+    <>
+      {draw(14)}
+      {draw(26)}
+    </>
+  );
+  switch (kind) {
+    case 'sparkle':
+      return pair((cx) => (
+        <g key={cx}>
+          <ellipse cx={cx} cy="17" rx="3.7" ry="4.3" fill="#fff" />
+          <circle cx={cx + 0.4} cy="17.6" r="2.7" fill={INK} />
+          <circle cx={cx + 1.4} cy="16.2" r="1" fill="#fff" />
+          <circle cx={cx - 0.4} cy="18.8" r=".5" fill="#fff" />
+        </g>
+      ));
+    case 'happy':
+      return <path d="M11.5 17.5 q2.5 -3 5 0 M23.5 17.5 q2.5 -3 5 0" fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round" />;
+    case 'wink':
+      return (
+        <>
+          <ellipse cx="14" cy="17" rx="3" ry="3.5" fill="#fff" />
+          <circle cx="14.6" cy="17.6" r="1.7" fill={INK} />
+          <path d="M23.5 17.5 q2.5 -3 5 0" fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round" />
+        </>
+      );
+    case 'sleepy':
+      return pair((cx) => (
+        <g key={cx}>
+          <path d={`M${cx - 3} 17 a3 3 0 0 0 6 0 Z`} fill="#fff" />
+          <circle cx={cx + 0.3} cy="18" r="1.4" fill={INK} />
+          <path d={`M${cx - 3.4} 17 h6.8`} stroke={INK} strokeWidth="1.6" strokeLinecap="round" />
+        </g>
+      ));
+    case 'dots':
+      return pair((cx) => <circle key={cx} cx={cx} cy="17.5" r="2" fill={INK} />);
+    case 'angry':
+      return (
+        <>
+          {pair((cx) => (
+            <g key={cx}>
+              <ellipse cx={cx} cy="17.6" rx="3" ry="3" fill="#fff" />
+              <circle cx={cx + (cx < 20 ? 0.8 : -0.8)} cy="18.2" r="1.6" fill={INK} />
+            </g>
+          ))}
+          <path d="M10.5 12.8 L17 14.8 M29.5 12.8 L23 14.8" stroke={INK} strokeWidth="1.8" strokeLinecap="round" />
+        </>
+      );
+    case 'stars':
+      return pair((cx) => <polygon key={cx} points={starPts(cx, 17.2, 4, 1.8)} fill="#ffd25e" stroke="#c79314" strokeWidth=".7" strokeLinejoin="round" />);
+    case 'hearts':
+      return pair((cx) => <path key={cx} d={heart(cx, 17)} fill="#ff4f8b" stroke="#c22a5f" strokeWidth=".6" />);
+    case 'dizzy':
+      return pair((cx) => <path key={cx} d={`M${cx - 2.6} 14.6 l5.2 5.2 M${cx + 2.6} 14.6 l-5.2 5.2`} stroke={INK} strokeWidth="1.9" strokeLinecap="round" />);
+    default:
+      return pair((cx) => (
+        <g key={cx}>
+          <ellipse cx={cx} cy="17" rx="3" ry="3.5" fill="#fff" />
+          <circle cx={cx + 0.6} cy="17.6" r="1.7" fill={INK} />
+        </g>
+      ));
+  }
+}
+
+function Mouth({ kind }: { kind: MouthStyle }) {
+  const line = (d: string) => <path d={d} fill="none" stroke={INK} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />;
+  switch (kind) {
+    case 'grin':
+      return (
+        <g>
+          <path d="M13.5 22.6 Q20 31.5 26.5 22.6 Z" fill="#4a1d2e" stroke={INK} strokeWidth="1.2" strokeLinejoin="round" />
+          <path d="M16.5 27 Q20 29.6 23.5 27 Q20 25.8 16.5 27 Z" fill="#ff7c9c" />
+        </g>
+      );
+    case 'tongue':
+      return (
+        <g>
+          <path d="M18 25.4 q2 5.4 4 0 Z" fill="#ff7c9c" stroke="#c94a6b" strokeWidth=".7" />
+          {line('M14.5 24 Q20 27.5 25.5 24')}
+        </g>
+      );
+    case 'teeth':
+      return (
+        <g>
+          <rect x="14.5" y="22.8" width="11" height="5" rx="2.4" fill="#fff" stroke={INK} strokeWidth="1.3" />
+          <path d="M14.8 25.3 h10.4 M18.2 23 v4.6 M21.8 23 v4.6" stroke={INK} strokeWidth=".7" />
+        </g>
+      );
+    case 'o':
+      return <ellipse cx="20" cy="25.4" rx="2.3" ry="2.9" fill="#4a1d2e" stroke={INK} strokeWidth="1.1" />;
+    case 'cat':
+      return line('M14.5 24 q2.75 2.8 5.5 0 q2.75 2.8 5.5 0');
+    case 'smirk':
+      return line('M15 25.2 Q21 26.4 25.4 22.6');
+    case 'flat':
+      return line('M16 25 h8');
+    case 'fangs':
+      return (
+        <g>
+          {line('M14 23.6 Q20 27.8 26 23.6')}
+          <path d="M16.4 25 l1 2.6 l1-2.2 Z M21.6 25.4 l1 2.2 l1-2.6 Z" fill="#fff" stroke={INK} strokeWidth=".6" strokeLinejoin="round" />
+        </g>
+      );
+    case 'frown':
+      return line('M15 27 Q20 22.5 25 27');
+    default:
+      return line('M15 24 Q20 27.5 25 24');
+  }
+}
+
 /**
  * A clay blob character (our own design, for players and bots). The body colour identifies the
- * player; the face reacts: wide eyes while thinking, a grin when right, a frown when wrong.
- * The full mix-and-match avatar editor arrives with accounts.
+ * player. With chosen eyes and mouth it always wears that face; without, the face reacts:
+ * wide eyes while thinking, a grin when right, a frown when wrong.
  */
-export function Avatar({ color, size = 40, mood = 'idle', label, hat, glasses }: { color: string; size?: number; mood?: Mood; label?: string; hat?: string | null; glasses?: string | null }) {
+export function Avatar({
+  color, size = 40, mood = 'idle', label, hat, glasses, eyes, mouth: mouthStyle,
+}: { color: string; size?: number; mood?: Mood; label?: string; hat?: string | null; glasses?: string | null; eyes?: string | null; mouth?: string | null }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const reduce = useReducedMotion();
   const mouth =
@@ -42,7 +167,9 @@ export function Avatar({ color, size = 40, mood = 'idle', label, hat, glasses }:
       <path d="M20 3C30 3 36 10 36 20c0 10.5-6.5 17-16 17S4 30.5 4 20C4 10 10 3 20 3Z" fill={`url(#s${id})`} />
       <ellipse cx="14" cy="10" rx="4" ry="2.2" transform="rotate(-30 14 10)" fill="#fff" opacity=".5" />
       {/* eyes */}
-      {mood === 'happy' ? (
+      {isEye(eyes) ? (
+        <Eyes kind={eyes} />
+      ) : mood === 'happy' ? (
         <path d="M11.5 17.5 q2.5 -3 5 0 M23.5 17.5 q2.5 -3 5 0" fill="none" stroke="#1f1a33" strokeWidth="2" strokeLinecap="round" />
       ) : (
         <>
@@ -54,7 +181,7 @@ export function Avatar({ color, size = 40, mood = 'idle', label, hat, glasses }:
       )}
       <ellipse cx="9.5" cy="23" rx="2.2" ry="1.3" fill="#ff8fb1" opacity=".6" />
       <ellipse cx="30.5" cy="23" rx="2.2" ry="1.3" fill="#ff8fb1" opacity=".6" />
-      <path d={mouth} fill="none" stroke="#1f1a33" strokeWidth="1.8" strokeLinecap="round" />
+      {isMouth(mouthStyle) ? <Mouth kind={mouthStyle} /> : <path d={mouth} fill="none" stroke="#1f1a33" strokeWidth="1.8" strokeLinecap="round" />}
       {glasses && <Glasses kind={glasses} />}
       {hat && <Hat kind={hat} />}
     </motion.svg>

@@ -71,6 +71,8 @@ export interface PartyPlayer {
   hat?: string | null;
   glasses?: string | null;
   title?: string | null;
+  eyes?: string | null;
+  mouth?: string | null;
   /** a computer player, and how good it is */
   bot?: PartyBotLevel;
 }
@@ -158,6 +160,8 @@ export interface PartyJoin {
   hat?: string | null;
   glasses?: string | null;
   title?: string | null;
+  eyes?: string | null;
+  mouth?: string | null;
 }
 
 export type PartyAck<T = object> = ({ ok: true } & T) | { ok: false; error: string };

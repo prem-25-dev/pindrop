@@ -10,6 +10,7 @@ import { useCountries } from '@/lib/countries';
 import { useLook } from '@/lib/look';
 import { Avatar } from '../game/Avatar';
 import { flagThumb } from '../ClayFlag';
+import { AvatarBuilder } from '../shop/AvatarBuilder';
 
 const label = 'text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]';
 const field = 'clay-well mt-1 h-12 w-full rounded-full px-4 font-bold outline-none';
@@ -159,11 +160,16 @@ export function ProfileSetup() {
         {!done ? (
           <motion.form key="form" onSubmit={save} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} className="clay space-y-5 p-6 sm:p-8" data-elev="3" style={{ borderRadius: 'var(--radius-lg)' }}>
             <div className="flex items-center gap-4">
-              <Avatar color={look.color} size={72} mood="happy" hat={look.hat} glasses={look.glasses} />
+              <Avatar color={look.color} size={72} mood="happy" hat={look.hat} glasses={look.glasses} eyes={look.eyes} mouth={look.mouth} />
               <div>
                 <h1 className="text-3xl font-black tracking-tight">{editing ? 'Edit your profile' : 'Set up your profile'}</h1>
                 <p className="font-bold text-[var(--ink-2)]">{editing ? 'This is what other players see on your passport.' : 'Pick how other players see you. Everything marked * is needed before you play.'}</p>
               </div>
+            </div>
+
+            <div className="clay-well rounded-3xl px-3 py-4">
+              <p className={`${label} mb-2 text-center`}>Make your character</p>
+              <AvatarBuilder size={132} />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -217,7 +223,7 @@ export function ProfileSetup() {
         ) : (
           <motion.section key="done" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
             <div className="clay flex items-center gap-4 p-6" data-elev="3" style={{ borderRadius: 'var(--radius-lg)' }}>
-              <Avatar color={look.color} size={72} mood="happy" hat={look.hat} glasses={look.glasses} />
+              <Avatar color={look.color} size={72} mood="happy" hat={look.hat} glasses={look.glasses} eyes={look.eyes} mouth={look.mouth} />
               <div>
                 <h1 className="text-3xl font-black tracking-tight">You are all set, {name}!</h1>
                 <p className="font-bold text-[var(--ink-2)]">Your progress now saves to your account. Pick where to start:</p>

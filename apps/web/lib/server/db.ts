@@ -59,11 +59,13 @@ export function getDb(): DatabaseSync {
   `);
   // columns added after the first release
   const cols = new Set((db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name));
-  const added = [['handle', 'TEXT'], ['color', 'TEXT'], ['hat', 'TEXT'], ['glasses', 'TEXT'], ['title', 'TEXT'], ['home', 'TEXT'], ['bio', 'TEXT'], ['birthday', 'TEXT'], ['onboarded', 'INTEGER']] as const;
+  const added = [['handle', 'TEXT'], ['color', 'TEXT'], ['hat', 'TEXT'], ['glasses', 'TEXT'], ['title', 'TEXT'], ['home', 'TEXT'], ['bio', 'TEXT'], ['birthday', 'TEXT'], ['onboarded', 'INTEGER'], ['passport_no', 'TEXT'], ['eyes', 'TEXT'], ['mouth', 'TEXT']] as const;
   for (const [name, type] of added) {
     if (!cols.has(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
   }
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_handle ON users (handle COLLATE NOCASE)');
+  // the passport number is also a friend code
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_passport ON users (passport_no) WHERE passport_no IS NOT NULL');
   return db;
 }
 
@@ -86,6 +88,10 @@ export interface UserRow {
   birthday: string | null;
   /** 1 once the first-time profile setup is done */
   onboarded: number | null;
+  /** passport number, also the friend code (two letters, seven digits) */
+  passport_no: string | null;
+  eyes: string | null;
+  mouth: string | null;
 }
 
 /** what anyone may see about a player */
@@ -98,8 +104,11 @@ export interface PublicPlayer {
   glasses: string | null;
   title: string | null;
   home: string | null;
+  eyes: string | null;
+  mouth: string | null;
 }
-export const publicPlayer = (u: Pick<UserRow, 'id' | 'handle' | 'name' | 'color' | 'hat' | 'glasses' | 'title' | 'home'>): PublicPlayer => ({
+type Card = Pick<UserRow, 'id' | 'handle' | 'name' | 'color' | 'hat' | 'glasses' | 'title' | 'home'> & Partial<Pick<UserRow, 'eyes' | 'mouth'>>;
+export const publicPlayer = (u: Card): PublicPlayer => ({
   id: u.id,
   handle: u.handle ?? '',
   name: u.name,
@@ -108,9 +117,13 @@ export const publicPlayer = (u: Pick<UserRow, 'id' | 'handle' | 'name' | 'color'
   glasses: u.glasses,
   title: u.title,
   home: u.home,
+  eyes: u.eyes ?? null,
+  mouth: u.mouth ?? null,
 });
 
 export const HANDLE_RE = /^[a-z0-9_]{3,20}$/;
+/** a passport number / friend code: two letters and seven digits */
+export const PASSPORT_RE = /^[A-Z]{2}\d{7}$/;
 /** a free handle based on the name: lowercase letters and digits, with a number if taken */
 export function freeHandle(name: string): string {
   const base = (name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '').slice(0, 14) || 'traveller').padEnd(3, '0');
@@ -133,6 +146,9 @@ export const users = {
     return users.byId(u.id)!;
   },
   byHandle: (h: string) => getDb().prepare('SELECT * FROM users WHERE handle = ?').get(h.toLowerCase()) as UserRow | undefined,
+  byPassport: (no: string) => getDb().prepare('SELECT * FROM users WHERE passport_no = ?').get(no.toUpperCase()) as UserRow | undefined,
+  /** keep the account's passport number (ignored if another account already has it) */
+  setPassport: (id: string, no: string) => getDb().prepare('UPDATE OR IGNORE users SET passport_no = ? WHERE id = ?').run(no.toUpperCase(), id),
   setHandle: (id: string, h: string) => getDb().prepare('UPDATE users SET handle = ? WHERE id = ?').run(h.toLowerCase(), id),
   /** handles for accounts made before handles existed */
   ensureHandle: (u: UserRow) => {
@@ -140,8 +156,8 @@ export const users = {
     users.setHandle(u.id, freeHandle(u.name));
     return users.byId(u.id)!;
   },
-  setLook: (id: string, l: { name: string; color: string | null; hat: string | null; glasses: string | null; title: string | null; home: string | null }) =>
-    getDb().prepare('UPDATE users SET name = ?, color = ?, hat = ?, glasses = ?, title = ?, home = ? WHERE id = ?').run(l.name, l.color, l.hat, l.glasses, l.title, l.home, id),
+  setLook: (id: string, l: { name: string; color: string | null; hat: string | null; glasses: string | null; title: string | null; home: string | null; eyes: string | null; mouth: string | null }) =>
+    getDb().prepare('UPDATE users SET name = ?, color = ?, hat = ?, glasses = ?, title = ?, home = ?, eyes = ?, mouth = ? WHERE id = ?').run(l.name, l.color, l.hat, l.glasses, l.title, l.home, l.eyes, l.mouth, id),
   linkGoogle: (id: string, sub: string) => getDb().prepare('UPDATE users SET google_sub = ? WHERE id = ?').run(sub, id),
   rename: (id: string, name: string) => getDb().prepare('UPDATE users SET name = ? WHERE id = ?').run(name, id),
   remove: (id: string) => getDb().prepare('DELETE FROM users WHERE id = ?').run(id),
@@ -186,10 +202,17 @@ export const scores = {
     for (const s of list) n += Number(st.run(userId, s.clientId, s.game, s.difficulty, s.length, s.score, s.right, s.rounds, s.at).changes);
     return n;
   },
-  /** best score per player on one board, best first; `only` limits it to some players, `home` to one country */
-  board: (q: { game: string; difficulty: string; length: string; since: string | null; only?: string[]; home?: string | null; limit?: number }) => {
-    const where = ['s.game = ?', 's.difficulty = ?', 's.length = ?'];
-    const args: (string | number)[] = [q.game, q.difficulty, q.length];
+  /**
+   * Total points per player, most first: across every game, or one game (any level, any length).
+   * `only` limits it to some players, `home` to one country.
+   */
+  board: (q: { game: string | null; since: string | null; only?: string[]; home?: string | null }) => {
+    const where = ['1 = 1'];
+    const args: (string | number)[] = [];
+    if (q.game) {
+      where.push('s.game = ?');
+      args.push(q.game);
+    }
     if (q.since) {
       where.push('s.at >= ?');
       args.push(q.since);
@@ -205,14 +228,14 @@ export const scores = {
     }
     const rows = getDb()
       .prepare(
-        `SELECT u.id, u.handle, u.name, u.color, u.hat, u.glasses, u.title, u.home,
-                MAX(s.score) AS best, COUNT(*) AS games
+        `SELECT u.id, u.handle, u.name, u.color, u.hat, u.glasses, u.title, u.home, u.eyes, u.mouth,
+                SUM(s.score) AS points, MAX(s.score) AS best, COUNT(*) AS games
            FROM scores s JOIN users u ON u.id = s.user_id
           WHERE ${where.join(' AND ')}
           GROUP BY u.id
-          ORDER BY best DESC, MIN(s.at) ASC`,
+          ORDER BY points DESC, MIN(s.at) ASC`,
       )
-      .all(...args) as (Pick<UserRow, 'id' | 'handle' | 'name' | 'color' | 'hat' | 'glasses' | 'title' | 'home'> & { best: number; games: number })[];
+      .all(...args) as (Pick<UserRow, 'id' | 'handle' | 'name' | 'color' | 'hat' | 'glasses' | 'title' | 'home'> & { points: number; best: number; games: number })[];
     return rows;
   },
 };
@@ -242,7 +265,7 @@ export const friends = {
   of: (me: string) =>
     getDb()
       .prepare(
-        `SELECT u.id, u.handle, u.name, u.color, u.hat, u.glasses, u.title, u.home, f.status, f.requested_by
+        `SELECT u.id, u.handle, u.name, u.color, u.hat, u.glasses, u.title, u.home, u.eyes, u.mouth, f.status, f.requested_by
            FROM friendships f JOIN users u ON u.id = CASE WHEN f.a = ? THEN f.b ELSE f.a END
           WHERE f.a = ? OR f.b = ?
           ORDER BY u.name`,
@@ -256,8 +279,8 @@ export const friends = {
 export const searchPlayers = (q: string, not: string) =>
   getDb()
     .prepare(
-      `SELECT id, handle, name, color, hat, glasses, title, home FROM users
-        WHERE id <> ? AND (handle LIKE ? ESCAPE '!' OR name = ? COLLATE NOCASE)
+      `SELECT id, handle, name, color, hat, glasses, title, home, eyes, mouth FROM users
+        WHERE id <> ? AND (handle LIKE ? ESCAPE '!' OR name = ? COLLATE NOCASE OR passport_no = ?)
         ORDER BY handle LIMIT 10`,
     )
-    .all(not, `${q.toLowerCase().replace(/[%_!]/g, (m) => `!${m}`)}%`, q) as Pick<UserRow, 'id' | 'handle' | 'name' | 'color' | 'hat' | 'glasses' | 'title' | 'home'>[];
+    .all(not, `${q.toLowerCase().replace(/[%_!]/g, (m) => `!${m}`)}%`, q, q.toUpperCase()) as Pick<UserRow, 'id' | 'handle' | 'name' | 'color' | 'hat' | 'glasses' | 'title' | 'home'>[];

@@ -18,7 +18,8 @@ import { StampArt } from './Stamps';
 
 const PER_PAGE = 6;
 /** page index of the first stamp page (cover, data page, badges, rank come first) */
-const FIRST_STAMP = 5;
+/** wide screens: the record is the left page beside the data page; phones: its own page after it */
+const firstStamp = (spread: boolean) => (spread ? 4 : 5);
 
 /** book size from the window: a spread on wide screens, one page on phones */
 function useBookSize() {
@@ -29,7 +30,7 @@ function useBookSize() {
       const vh = window.innerHeight;
       const spread = vw >= 900;
       const byH = (vh - 340 - PAD * 2) / 1.42;
-      const pw = Math.round(Math.max(260, spread ? Math.min(400, (vw - 200) / 2, byH) : Math.min(380, vw - 76, Math.max(byH, 300))));
+      const pw = Math.round(Math.max(260, spread ? Math.min(400, (vw - 200) / 2, byH) : Math.min(380, vw - 82, Math.max(byH, 300))));
       setSize({ pw, ph: Math.round(pw * 1.42), spread });
     };
     fit();
@@ -156,29 +157,31 @@ function Cover({ name, stamps, byCode, world, pw, pal = COVER, title }: { name: 
   );
 }
 
-function InsideCover() {
+/** your passport number doubles as a friend code: friends type it on the Friends page */
+function FriendCode({ number, handle }: { number: string; handle?: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(number);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* clipboard blocked: the number is on screen */
+    }
+  };
   return (
-    <Paper tone="#efe4cd">
-      <div className="flex h-full flex-col items-center justify-center gap-3 px-[12%] text-center">
-        <svg viewBox="0 0 60 60" className="w-14 opacity-60" aria-hidden>
-          <circle cx="30" cy="30" r="26" fill="none" stroke="#8a6a3a" strokeWidth="1.5" />
-          <path d="M30 10c-5 0-9 4-9 9 0 7 9 16 9 16s9-9 9-16c0-5-4-9-9-9Z" fill="#8a6a3a" />
-        </svg>
-        <p className="text-[11px] font-bold italic leading-relaxed text-[#6b5434]">
-          The bearer of this passport is permitted to wander every map, ask every question and collect a stamp from every country they truly know.
-        </p>
-        <p className="text-[9px] font-extrabold tracking-[.3em] text-[#8a7350]">PINPOINT · ISSUED ON THIS DEVICE</p>
+    <div className="mt-auto flex items-center gap-2 rounded-xl px-3 py-2" style={{ background: 'rgba(255,255,255,.5)', boxShadow: 'inset 1px 1px 2px rgba(255,255,255,.9), inset -1px -2px 4px rgba(150,115,60,.2)' }}>
+      <div className="min-w-0 flex-1">
+        <p className="text-[8px] font-extrabold uppercase tracking-wider text-[#8a7350]">Friend code</p>
+        <p className="font-mono text-[17px] font-black tracking-[.12em] text-[#2a2418]">{number}</p>
+        <p className="truncate text-[9px] font-bold text-[#8a7350]">{handle ? `Friends can add you with this code or @${handle}` : 'Sign in so friends can add you with this code'}</p>
       </div>
-    </Paper>
+      <button onClick={copy} className="clay-focus shrink-0 rounded-full px-3 py-1.5 text-[11px] font-black text-[#fff7e8]" style={{ background: '#6a1b29' }}>
+        {copied ? 'Copied' : 'Copy'}
+      </button>
+    </div>
   );
 }
-
-/** ICAO 9303 check digit (weights 7-3-1), for a convincing machine-readable zone */
-function check(s: string) {
-  const v = (ch: string) => (ch === '<' ? 0 : /\d/.test(ch) ? Number(ch) : ch.charCodeAt(0) - 55);
-  return String([...s].reduce((sum, ch, i) => sum + v(ch) * [7, 3, 1][i % 3], 0) % 10);
-}
-const pad = (s: string, n: number) => (s + '<'.repeat(n)).slice(0, n);
 
 function DataPage({ byCode, list, stampCount, pw }: { byCode: Map<string, CountryIndexItem>; list: CountryIndexItem[]; stampCount: number; pw: number }) {
   const { name, home, color, issued, number, setProfile } = usePassport();
@@ -187,13 +190,6 @@ function DataPage({ byCode, list, stampCount, pw }: { byCode: Map<string, Countr
   const colors = useAvatarColors();
   const [edit, setEdit] = useState(false);
   const homeC = home ? byCode.get(home) : undefined;
-  const nat = homeC?.iso3 ?? 'XXX';
-  const ymd = issued.slice(2).replace(/-/g, '');
-  const exp = `${Number(issued.slice(2, 4)) + 10}`.padStart(2, '0') + issued.slice(5, 7) + issued.slice(8, 10);
-  const clean = name.toUpperCase().normalize('NFKD').replace(/[^A-Z ]/g, '').trim().replace(/\s+/g, '<');
-  const l1 = pad(`P<PPT${clean}<<`, 44);
-  const l2a = `${number}${check(number)}${nat}${ymd}${check(ymd)}X${exp}${check(exp)}`;
-  const l2 = pad(l2a, 43) + check(l2a);
   const fmt = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
   const field = (label: string, value: React.ReactNode) => (
     <div className="min-w-0">
@@ -258,7 +254,7 @@ function DataPage({ byCode, list, stampCount, pw }: { byCode: Map<string, Countr
                 className="relative flex aspect-[3/4] w-[34%] shrink-0 items-center justify-center overflow-hidden rounded-2xl border-[5px] border-[#fffaf0]"
                 style={{ background: `radial-gradient(circle at 35% 25%, ${COVER.light}, ${COVER.base})`, boxShadow: '0 0 0 1px rgba(160,130,80,.25), 4px 6px 10px -2px rgba(90,65,30,.35), -2px -2px 4px rgba(255,255,255,.7)' }}
               >
-                <Avatar color={color} size={78} label="Passport photo" hat={look.hat} glasses={look.glasses} />
+                <Avatar color={color} size={78} label="Passport photo" hat={look.hat} glasses={look.glasses} eyes={look.eyes} mouth={look.mouth} />
                 <span className="pointer-events-none absolute inset-0 opacity-40 mix-blend-overlay" style={{ background: 'linear-gradient(115deg, transparent 20%, #8ef 35%, #f9c 50%, #ff9 62%, transparent 75%)' }} aria-hidden />
               </div>
               <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-2 gap-y-2">
@@ -297,14 +293,8 @@ function DataPage({ byCode, list, stampCount, pw }: { byCode: Map<string, Countr
             </div>
           </>
         )}
-        {/* machine readable zone */}
-        <div className="mt-auto rounded-sm bg-white/45 px-1.5 py-1.5" aria-label="Machine readable zone">
-          {[l1, l2].map((l, i) => (
-            <p key={i} className="overflow-hidden whitespace-nowrap font-mono font-bold leading-snug text-[#2a2418]" style={{ fontFamily: '"OCR-B","OCR B Std",ui-monospace,Consolas,monospace', fontSize: Math.min(11, (pw * 0.8) / 44 / 0.6) }}>
-              {l}
-            </p>
-          ))}
-        </div>
+        {/* the passport number is also your friend code */}
+        <FriendCode number={number} handle={account?.handle} />
       </div>
     </Paper>
   );
@@ -428,18 +418,19 @@ export function PassportScreen() {
   const rating = useMemo(() => ratingFrom(games), [games]);
   const standings = useMemo(() => standingsFrom(games), [games]);
 
-  // with five pages before the stamps, an even number of stamp pages keeps the last page on the right of a spread
+  // an odd number of stamp pages keeps the last page on the right of a spread
+  const FIRST_STAMP = firstStamp(spread);
   let stampPages = Math.max(3, Math.ceil(ordered.length / PER_PAGE));
-  if (stampPages % 2 === 1) stampPages++;
+  if (spread && stampPages % 2 === 0) stampPages++;
   const counts = { entry: 0, postage: 0, tag: 0 } as Record<StampTier, number>;
   ordered.forEach((s) => counts[s.tier]++);
 
   const pages = [
     <Cover key="cover" name={name} stamps={ordered} byCode={byCode} world={world} pw={pw} pal={pal} title={titleText} />,
     <DataPage key="data" byCode={byCode} list={list} stampCount={ordered.length} pw={pw} />,
-    <BadgesPage key="badges" badges={badges} n={2} pw={pw} />,
-    <RankPage key="rank" rating={rating} standings={standings} games={games} n={3} pw={pw} />,
-    <RecordPage key="record" games={games} stamps={ordered} byCode={byCode} n={4} />,
+    ...(spread ? [] : [<RecordPage key="record" games={games} stamps={ordered} byCode={byCode} n={2} />]),
+    <BadgesPage key="badges" badges={badges} n={spread ? 2 : 3} pw={pw} />,
+    <RankPage key="rank" rating={rating} standings={standings} games={games} n={spread ? 3 : 4} pw={pw} />,
     ...Array.from({ length: stampPages }, (_, i) => (
       <StampPage key={`s${i}`} stamps={ordered.slice(i * PER_PAGE, (i + 1) * PER_PAGE)} n={i + FIRST_STAMP} byCode={byCode} world={world} pw={pw} first={i === 0} />
     )),
@@ -480,18 +471,19 @@ export function PassportScreen() {
             {ordered.length ? `${ordered.length} ${ordered.length === 1 ? 'country' : 'countries'}: ${counts.entry} entry, ${counts.postage} postage, ${counts.tag} tag` : 'Your profile and your stamps, in one booklet.'}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        {/* phones: one row you can swipe, not two rows of buttons */}
+        <div className="flex w-full max-w-full gap-2 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0 [&>button]:shrink-0">
           <button onClick={() => go(1)} className="clay clay-interactive clay-focus rounded-full px-4 py-2 text-sm font-extrabold text-[var(--ink-2)]" data-elev="1">
             Data page
           </button>
-          <button onClick={() => go(2)} className="clay clay-interactive clay-focus rounded-full px-4 py-2 text-sm font-extrabold text-[var(--ink-2)]" data-elev="1">
+          <button onClick={() => go(spread ? 1 : 2)} className="clay clay-interactive clay-focus rounded-full px-4 py-2 text-sm font-extrabold text-[var(--ink-2)]" data-elev="1">
+            Record
+          </button>
+          <button onClick={() => go(spread ? 2 : 3)} className="clay clay-interactive clay-focus rounded-full px-4 py-2 text-sm font-extrabold text-[var(--ink-2)]" data-elev="1">
             Badges
           </button>
-          <button onClick={() => go(3)} className="clay clay-interactive clay-focus rounded-full px-4 py-2 text-sm font-extrabold text-[var(--ink-2)]" data-elev="1">
+          <button onClick={() => go(spread ? 3 : 4)} className="clay clay-interactive clay-focus rounded-full px-4 py-2 text-sm font-extrabold text-[var(--ink-2)]" data-elev="1">
             Rank
-          </button>
-          <button onClick={() => go(4)} className="clay clay-interactive clay-focus rounded-full px-4 py-2 text-sm font-extrabold text-[var(--ink-2)]" data-elev="1">
-            Record
           </button>
           <button onClick={() => go(FIRST_STAMP)} className="clay clay-interactive clay-focus rounded-full px-4 py-2 text-sm font-extrabold text-[var(--ink-2)]" data-elev="1">
             Stamps
@@ -503,7 +495,7 @@ export function PassportScreen() {
       </div>
 
       <div className="flex justify-center px-6 pb-10 pt-6">
-        <Book pages={pages} insideCover={<InsideCover />} at={at} onTurn={go} pw={pw} ph={ph} spread={spread} cover={pal} />
+        <Book pages={pages} insideCover={<RecordPage games={games} stamps={ordered} byCode={byCode} />} at={at} onTurn={go} pw={pw} ph={ph} spread={spread} cover={pal} />
       </div>
       <p className="mt-5 text-center text-xs font-bold text-[var(--ink-3)]">Use the arrows or ← → keys to turn pages.</p>
 

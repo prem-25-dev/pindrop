@@ -1,5 +1,4 @@
 'use client';
-import { motion } from 'motion/react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useLook } from '@/lib/look';
@@ -8,7 +7,7 @@ import { CATEGORIES, ITEMS, ITEM, type ItemCategory } from '@/lib/shop';
 import { useTheme } from '@/lib/theme';
 import { useCoins, useWallet } from '@/lib/wallet';
 import { Coin } from '../Coin';
-import { Avatar } from '../game/Avatar';
+import { AvatarBuilder } from './AvatarBuilder';
 import { ItemPreview, MiniCover } from './ItemPreview';
 import { useApply, useInUse } from './ShopScreen';
 
@@ -24,7 +23,6 @@ export function CustomizeScreen() {
   const inUse = useInUse();
   const apply = useApply();
   const [mounted, setMounted] = useState(false);
-  const [mood, setMood] = useState<'happy' | 'idle'>('happy');
   useEffect(() => setMounted(true), []);
 
   if (!mounted) {
@@ -53,14 +51,10 @@ export function CustomizeScreen() {
         </Link>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
         {/* preview */}
         <section className="clay flex h-fit flex-col items-center p-6 text-center lg:sticky lg:top-24" data-elev="2" style={{ borderRadius: 'var(--radius-lg)' }}>
-          <button onClick={() => setMood((m) => (m === 'happy' ? 'idle' : 'happy'))} className="clay-focus rounded-full" aria-label="Your avatar (tap to wave)">
-            <motion.div key={`${look.hat}-${look.glasses}-${look.color}`} initial={{ scale: 0.85, y: 8 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 14 }} className="pt-6">
-              <Avatar color={look.color} size={150} mood={mood} hat={look.hat} glasses={look.glasses} label="Your avatar" />
-            </motion.div>
-          </button>
+          <AvatarBuilder />
           <label className="mt-4 w-full">
             <span className="sr-only">Your name</span>
             <input value={name} maxLength={20} onChange={(e) => setProfile({ name: e.target.value })} className="clay-well h-11 w-full rounded-full px-4 text-center text-lg font-black outline-none" />

@@ -31,12 +31,15 @@ export interface PassportState {
   name: string;
   home: string | null;
   color: string;
+  /** chosen face (see EYE_STYLES / MOUTH_STYLES); null = the face reacts to the game */
+  eyes: string | null;
+  mouth: string | null;
   issued: string;
   number: string;
   stamps: Record<string, Stamp>;
   /** last quiz attempt per country, YYYY-MM-DD (one try a day) */
   tries: Record<string, string>;
-  setProfile: (p: Partial<Pick<PassportState, 'name' | 'home' | 'color'>>) => void;
+  setProfile: (p: Partial<Pick<PassportState, 'name' | 'home' | 'color' | 'eyes' | 'mouth'>>) => void;
   /** records a finished quiz; returns the stamp earned this time (or null) and whether it improved */
   record: (code: string, score: number) => { tier: StampTier | null; improved: boolean };
 }
@@ -61,6 +64,8 @@ export const usePassport = create<PassportState>()(
       name: 'Traveller',
       home: null,
       color: AVATAR_COLORS[0],
+      eyes: null,
+      mouth: null,
       issued: today(),
       number: newNumber(),
       stamps: {},

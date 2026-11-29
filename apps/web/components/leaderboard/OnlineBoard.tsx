@@ -2,10 +2,9 @@
 import { motion } from 'motion/react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import type { Difficulty } from '@pinpoint/game';
 import { accountCall, useAccount } from '@/lib/account';
 import { useCountries } from '@/lib/countries';
-import type { GameId, Length } from '@/lib/games';
+import type { GameId } from '@/lib/games';
 import type { Period } from '@/lib/history';
 import { Avatar } from '../game/Avatar';
 
@@ -18,12 +17,15 @@ interface Player {
   color: string;
   hat: string | null;
   glasses: string | null;
+  eyes?: string | null;
+  mouth?: string | null;
   title: string | null;
   home: string | null;
 }
 interface Row {
   rank: number;
   player: Player;
+  points: number;
   best: number;
   games: number;
 }
@@ -55,7 +57,7 @@ function PlayerRow({ r, me, i }: { r: Row; me: boolean; i: number }) {
       >
         {r.rank}
       </span>
-      <Avatar color={r.player.color} size={36} mood={r.rank === 1 ? 'happy' : 'idle'} hat={r.player.hat} glasses={r.player.glasses} />
+      <Avatar color={r.player.color} size={36} mood={r.rank === 1 ? 'happy' : 'idle'} hat={r.player.hat} glasses={r.player.glasses} eyes={r.player.eyes} mouth={r.player.mouth} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-black">
           {r.player.name}
@@ -68,16 +70,19 @@ function PlayerRow({ r, me, i }: { r: Row; me: boolean; i: number }) {
           )}
           @{r.player.handle}
           {r.player.title && <span className="truncate">· {r.player.title}</span>}
-          <span>· {r.games} {r.games === 1 ? 'run' : 'runs'}</span>
+          <span>· {r.games} {r.games === 1 ? 'game' : 'games'}</span>
         </p>
       </div>
-      <span className="font-black tabular-nums">{r.best.toLocaleString('en')}</span>
+      <span className="text-right">
+        <span className="block font-black tabular-nums leading-tight">{r.points.toLocaleString('en')}</span>
+        <span className="block text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">points</span>
+      </span>
     </motion.li>
   );
 }
 
 /** a board from the server: best score per player for these settings */
-export function OnlineBoard({ scope, game, level, length, period }: { scope: OnlineScope; game: GameId; level: Difficulty; length: Length; period: Period }) {
+export function OnlineBoard({ scope, game, period }: { scope: OnlineScope; game: GameId | 'all'; period: Period }) {
   const status = useAccount((s) => s.status);
   const me = useAccount((s) => s.user);
   const [board, setBoard] = useState<Board | null>(null);
@@ -88,7 +93,7 @@ export function OnlineBoard({ scope, game, level, length, period }: { scope: Onl
     let gone = false;
     setBoard(null);
     setError(null);
-    const q = new URLSearchParams({ scope, game, difficulty: level, length: String(length), period });
+    const q = new URLSearchParams({ scope, game, period });
     void accountCall<Board>(`/api/leaderboard?${q}`).then((r) => {
       if (gone) return;
       if (r.ok) setBoard(r);
@@ -97,7 +102,7 @@ export function OnlineBoard({ scope, game, level, length, period }: { scope: Onl
     return () => {
       gone = true;
     };
-  }, [scope, game, level, length, period, status]);
+  }, [scope, game, period, status]);
 
   const card = (children: React.ReactNode) => (
     <div className="clay flex flex-col items-center px-6 py-10 text-center" data-elev="2" style={{ borderRadius: 'var(--radius-lg)' }}>
@@ -136,10 +141,10 @@ export function OnlineBoard({ scope, game, level, length, period }: { scope: Onl
         <Avatar color="#8e6cf0" size={64} mood="thinking" />
         <p className="mt-3 text-xl font-black">Nobody here yet</p>
         <p className="mt-1 max-w-sm text-sm font-bold text-[var(--ink-2)]">
-          {scope === 'friends' ? 'Add friends, or play this game first to open the board.' : 'Be the first: play with these settings while signed in.'}
+          {scope === 'friends' ? 'Add friends, or play a game first to open the board.' : 'Be the first: finish a game while signed in.'}
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
-          <Link href={`/play/${game}`} className="clay-tint tint-accent clay-focus rounded-full px-6 py-3 font-black">
+          <Link href={game === 'all' ? '/play' : `/play/${game}`} className="clay-tint tint-accent clay-focus rounded-full px-6 py-3 font-black">
             Play now
           </Link>
           {scope === 'friends' && (

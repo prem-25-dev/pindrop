@@ -208,6 +208,8 @@ export function GameScreen({ gameId, icon }: { gameId: GameId; icon: ClayIconNam
       isYou: true,
       hat: look.hat,
       glasses: look.glasses,
+      eyes: look.eyes,
+      mouth: look.mouth,
       score: shown.reduce((s, r) => s + r.points, 0),
       status: status[YOU.id] ?? 'idle',
       gained: pending?.points,

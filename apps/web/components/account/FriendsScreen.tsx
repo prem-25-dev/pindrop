@@ -12,6 +12,8 @@ interface Player {
   color: string;
   hat: string | null;
   glasses: string | null;
+  eyes?: string | null;
+  mouth?: string | null;
   title: string | null;
   home: string | null;
 }
@@ -24,7 +26,7 @@ interface Lists {
 function PersonRow({ p, children }: { p: Player; children?: React.ReactNode }) {
   return (
     <motion.li layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -10 }} className="flex items-center gap-3 rounded-2xl px-3 py-2" style={{ background: 'color-mix(in oklab, var(--ink) 4%, transparent)' }}>
-      <Avatar color={p.color} size={38} mood="happy" hat={p.hat} glasses={p.glasses} />
+      <Avatar color={p.color} size={38} mood="happy" hat={p.hat} glasses={p.glasses} eyes={p.eyes} mouth={p.mouth} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-black">{p.name}</p>
         <p className="truncate text-xs font-bold text-[var(--ink-3)]">
@@ -78,9 +80,10 @@ export function FriendsScreen() {
   const add = (h: string) =>
     act(async () => {
       const r = await accountCall<{ status: string }>('/api/friends', { method: 'POST', body: JSON.stringify({ handle: h }) });
-      if (r.ok && r.status === 'friends') setNote({ text: `You and @${h} are now friends`, tone: 'good' });
+      const who = /^[a-z]{2}\d{7}$/i.test(h) ? h.toUpperCase() : `@${h}`;
+      if (r.ok && r.status === 'friends') setNote({ text: `You and ${who} are now friends`, tone: 'good' });
       return r;
-    }, `Request sent to @${h}`);
+    }, `Request sent to ${/^[a-z]{2}\d{7}$/i.test(h) ? h.toUpperCase() : `@${h}`}`);
   const respond = (id: string, accept: boolean) => act(() => accountCall('/api/friends', { method: 'PATCH', body: JSON.stringify({ id, accept }) }), accept ? 'Friend added' : 'Request declined');
   const remove = (id: string, what: string) => act(() => accountCall(`/api/friends?id=${encodeURIComponent(id)}`, { method: 'DELETE' }), what);
 
@@ -104,7 +107,7 @@ export function FriendsScreen() {
     <div className="mx-auto max-w-3xl space-y-4 pb-10">
       <div className="px-1">
         <h1 className="text-3xl font-black tracking-tight sm:text-4xl">Friends</h1>
-        <p className="mt-1 text-sm font-bold text-[var(--ink-2)]">Add friends by their handle and see how you stack up on the Friends board.</p>
+        <p className="mt-1 text-sm font-bold text-[var(--ink-2)]">Add friends by their @handle or the friend code on their passport, then race them on the Friends board.</p>
       </div>
 
       {/* your handle */}
@@ -168,8 +171,8 @@ export function FriendsScreen() {
           }}
         >
           <label className="clay-well flex h-11 flex-1 items-center rounded-full px-4">
-            <span className="sr-only">Their handle</span>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="@handle" autoComplete="off" spellCheck={false} className="w-full bg-transparent font-bold outline-none placeholder:text-[var(--ink-3)]" />
+"            <span className="sr-only">Their handle or friend code</span>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="@handle or friend code (e.g. ZT2415613)" autoComplete="off" spellCheck={false} className="w-full bg-transparent font-bold outline-none placeholder:text-[var(--ink-3)]" />
           </label>
           <button type="submit" className="clay-tint tint-accent clay-focus h-11 rounded-full px-5 font-black">
             Add

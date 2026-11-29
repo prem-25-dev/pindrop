@@ -7,7 +7,7 @@ import { currentLook } from './look';
 /** what you wear, sent along when you join */
 const wearing = () => {
   const l = currentLook();
-  return { hat: l.hat, glasses: l.glasses, title: l.title };
+  return { hat: l.hat, glasses: l.glasses, title: l.title, eyes: l.eyes, mouth: l.mouth };
 };
 
 /*

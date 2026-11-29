@@ -54,7 +54,7 @@ async function call<T>(url: string, init?: RequestInit): Promise<Res<T>> {
 
 interface Profile {
   v: 1;
-  passport: Pick<ReturnType<typeof usePassport.getState>, 'name' | 'home' | 'color' | 'issued' | 'number' | 'stamps' | 'tries'>;
+  passport: Pick<ReturnType<typeof usePassport.getState>, 'name' | 'home' | 'color' | 'eyes' | 'mouth' | 'issued' | 'number' | 'stamps' | 'tries'>;
   history: GameRecord[];
   wallet: Pick<ReturnType<typeof useWallet.getState>, 'ledger' | 'owned' | 'equipped'>;
   daily: DailyRecord;
@@ -72,7 +72,7 @@ function snapshot(): Profile {
   }
   return {
     v: 1,
-    passport: { name: p.name, home: p.home, color: p.color, issued: p.issued, number: p.number, stamps: p.stamps, tries: p.tries },
+    passport: { name: p.name, home: p.home, color: p.color, eyes: p.eyes ?? null, mouth: p.mouth ?? null, issued: p.issued, number: p.number, stamps: p.stamps, tries: p.tries },
     history: useHistory.getState().games,
     wallet: { ledger: w.ledger, owned: w.owned, equipped: w.equipped },
     daily: readDaily(),
@@ -102,6 +102,8 @@ function merge(local: Profile, remote: Profile | null): Profile {
       name: remote.passport.name || local.passport.name,
       home: remote.passport.home ?? local.passport.home,
       color: remote.passport.color || local.passport.color,
+      eyes: remote.passport.eyes ?? local.passport.eyes ?? null,
+      mouth: remote.passport.mouth ?? local.passport.mouth ?? null,
       issued: remote.passport.issued && remote.passport.issued < local.passport.issued ? remote.passport.issued : local.passport.issued,
       number: remote.passport.number || local.passport.number,
       stamps,

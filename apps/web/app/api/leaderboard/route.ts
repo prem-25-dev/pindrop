@@ -19,8 +19,10 @@ function since(period: string): string | null {
   return null;
 }
 
+const GAMES = new Set(['guess-flag', 'pin-drop', 'find-region', 'silhouette']);
+
 /**
- * One board: best score per player for a game, level and length, over a period.
+ * One board: total points per player over a period, across every game (game=all) or one game.
  * scope: global (everyone), country (players from one home country), friends (you and your friends).
  */
 export async function GET(req: NextRequest) {
@@ -32,14 +34,12 @@ export async function GET(req: NextRequest) {
   if (scope === 'country' && !country) return json({ rows: [], me: null, total: 0, needsHome: true });
 
   const rows = scores.board({
-    game: String(p.get('game')),
-    difficulty: String(p.get('difficulty')),
-    length: String(p.get('length')),
+    game: GAMES.has(String(p.get('game'))) ? String(p.get('game')) : null,
     since: since(String(p.get('period') ?? 'all')),
     only: scope === 'friends' && user ? [user.id, ...friends.ids(user.id)] : undefined,
     home: country,
   });
-  const ranked = rows.map((r, i) => ({ rank: i + 1, player: publicPlayer(r), best: r.best, games: r.games }));
+  const ranked = rows.map((r, i) => ({ rank: i + 1, player: publicPlayer(r), points: r.points, best: r.best, games: r.games }));
   const meIdx = user ? ranked.findIndex((r) => r.player.id === user.id) : -1;
   return json({ rows: ranked.slice(0, TOP), me: meIdx >= 0 ? ranked[meIdx] : null, total: ranked.length, country });
 }

@@ -5,7 +5,7 @@ import { readDaily, streakOf } from '@/lib/daily';
 import { GAMES, type GameId } from '@/lib/games';
 import type { GameRecord } from '@/lib/history';
 import { today, type Stamp } from '@/lib/passport';
-import { isWin } from '@/lib/progress';
+import { isWin, placeIn } from '@/lib/progress';
 import { readNameAllBest } from '@/lib/nameAll';
 import { useWallet } from '@/lib/wallet';
 import { Paper } from './Book';
@@ -16,18 +16,18 @@ const CONTINENTS = ['Africa', 'Americas', 'Asia', 'Europe', 'Oceania'];
 
 function Big({ label, value, sub }: { label: string; value: React.ReactNode; sub?: string }) {
   return (
-    <div className="min-w-0 rounded-xl px-2 py-1.5" style={{ background: 'rgba(255,255,255,.4)', boxShadow: 'inset 1px 1px 2px rgba(255,255,255,.8), inset -1px -1px 3px rgba(150,115,60,.18)' }}>
+    <div className="min-w-0 rounded-xl px-2 py-1" style={{ background: 'rgba(255,255,255,.4)', boxShadow: 'inset 1px 1px 2px rgba(255,255,255,.8), inset -1px -1px 3px rgba(150,115,60,.18)' }}>
       <p className="truncate text-[8px] font-extrabold uppercase tracking-wider" style={{ color: LABEL }}>
         {label}
       </p>
-      <p className="truncate text-[17px] font-black leading-tight tabular-nums text-[#2a2418]">{value}</p>
+      <p className="truncate text-[15px] font-black leading-tight tabular-nums text-[#2a2418]">{value}</p>
       {sub && <p className="truncate text-[9px] font-bold" style={{ color: LABEL }}>{sub}</p>}
     </div>
   );
 }
 
 /** Travel record: everything you have done, in numbers */
-export function RecordPage({ games, stamps, byCode, n }: { games: GameRecord[]; stamps: Stamp[]; byCode: Map<string, CountryIndexItem>; n: number }) {
+export function RecordPage({ games, stamps, byCode, n }: { games: GameRecord[]; stamps: Stamp[]; byCode: Map<string, CountryIndexItem>; n?: number }) {
   const earned = useWallet((s) => s.ledger.filter((e) => e.amount > 0).reduce((t, e) => t + e.amount, 0));
   const r = useMemo(() => {
     const mine = games.map((g) => ({ g, me: g.players.find((p) => p.id === 'you') })).filter((x) => x.me);
@@ -44,7 +44,12 @@ export function RecordPage({ games, stamps, byCode, n }: { games: GameRecord[]; 
     const days = new Set(games.map((g) => g.at.slice(0, 10))).size;
     const continents = new Set(stamps.map((s) => byCode.get(s.code)?.region).filter(Boolean));
     const versusBots = games.filter((g) => g.players.length > 1);
+    const places = versusBots.map(placeIn).filter((p): p is number => p != null);
+    const pct = (k: number) => (versusBots.length ? `${Math.round((k / versusBots.length) * 100)}%` : '–');
     return {
+      winRate: pct(versusBots.filter(isWin).length),
+      podiumRate: pct(places.filter((p) => p <= 3).length),
+      avgPlace: places.length ? (places.reduce((t, p) => t + p, 0) / places.length).toFixed(1) : '–',
       played: games.length,
       points,
       accuracy: rounds ? Math.round((right / rounds) * 100) : null,
@@ -62,20 +67,22 @@ export function RecordPage({ games, stamps, byCode, n }: { games: GameRecord[]; 
 
   return (
     <Paper n={n}>
-      <div className="flex h-full flex-col pb-9 pl-[12%] pr-[7%] pt-[7%]">
+      <div className="flex h-full flex-col pb-7 pl-[7%] pr-[11%] pt-[6%]">
         <p className="text-[10px] font-black tracking-[.3em]" style={{ color: INK }}>
           TRAVEL RECORD
         </p>
         <div className="mt-2 grid grid-cols-2 gap-1.5">
           <Big label="Games played" value={r.played.toLocaleString('en')} sub={r.days ? `on ${r.days} ${r.days === 1 ? 'day' : 'days'}` : undefined} />
           <Big label="Points" value={r.points.toLocaleString('en')} />
-          <Big label="Right answers" value={r.right.toLocaleString('en')} sub={r.accuracy != null ? `${r.accuracy}% accuracy` : undefined} />
-          <Big label="Wins vs bots" value={r.wins} sub={r.versus ? `of ${r.versus} games` : undefined} />
+          <Big label="Accuracy" value={r.accuracy != null ? `${r.accuracy}%` : '–'} sub={`${r.right.toLocaleString('en')} right`} />
+          <Big label="Win rate" value={r.winRate} sub={r.versus ? `${r.wins} of ${r.versus} vs others` : 'play against bots'} />
+          <Big label="Podium rate" value={r.podiumRate} sub="top 3 finishes" />
+          <Big label="Average place" value={r.avgPlace} sub={r.versus ? `over ${r.versus} games` : undefined} />
           <Big label="Daily streak" value={`${r.streak} ${r.streak === 1 ? 'day' : 'days'}`} />
           <Big label="Coins earned" value={earned.toLocaleString('en')} />
         </div>
 
-        <p className="mt-3 text-[8px] font-extrabold uppercase tracking-wider" style={{ color: LABEL }}>
+        <p className="mt-2 text-[8px] font-extrabold uppercase tracking-wider" style={{ color: LABEL }}>
           Best scores
         </p>
         <ul className="mt-1 space-y-0.5 text-[11px] font-black text-[#2a2418]">
@@ -91,7 +98,7 @@ export function RecordPage({ games, stamps, byCode, n }: { games: GameRecord[]; 
           </li>
         </ul>
 
-        <p className="mt-3 text-[8px] font-extrabold uppercase tracking-wider" style={{ color: LABEL }}>
+        <p className="mt-2 text-[8px] font-extrabold uppercase tracking-wider" style={{ color: LABEL }}>
           Continents stamped · {r.continents.size} of {CONTINENTS.length}
         </p>
         <div className="mt-1 flex flex-wrap gap-1">

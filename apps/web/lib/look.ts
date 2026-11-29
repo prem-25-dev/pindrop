@@ -7,6 +7,8 @@ import { useWallet } from './wallet';
 /** how you look in rooms and on your passport: colour, hat, glasses and title */
 export interface Look {
   color: string;
+  eyes: string | null;
+  mouth: string | null;
   hat: string | null;
   glasses: string | null;
   title: string | null;
@@ -16,14 +18,17 @@ const valueOf = (id: string | null) => (id ? (ITEM.get(id)?.value ?? null) : nul
 
 export function useLook(): Look {
   const color = usePassport((s) => s.color);
+  const eyes = usePassport((s) => s.eyes ?? null);
+  const mouth = usePassport((s) => s.mouth ?? null);
   const equipped = useWallet((s) => s.equipped);
-  return useMemo(() => ({ color, hat: valueOf(equipped.hat), glasses: valueOf(equipped.glasses), title: valueOf(equipped.title) }), [color, equipped]);
+  return useMemo(() => ({ color, eyes, mouth, hat: valueOf(equipped.hat), glasses: valueOf(equipped.glasses), title: valueOf(equipped.title) }), [color, eyes, mouth, equipped]);
 }
 
 /** the same, outside React */
 export function currentLook(): Look {
   const { equipped } = useWallet.getState();
-  return { color: usePassport.getState().color, hat: valueOf(equipped.hat), glasses: valueOf(equipped.glasses), title: valueOf(equipped.title) };
+  const p = usePassport.getState();
+  return { color: p.color, eyes: p.eyes ?? null, mouth: p.mouth ?? null, hat: valueOf(equipped.hat), glasses: valueOf(equipped.glasses), title: valueOf(equipped.title) };
 }
 
 /** the starter colours plus any you bought */

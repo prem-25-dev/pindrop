@@ -88,9 +88,9 @@ export class Room {
 
   /* ---------------- people ---------------- */
 
-  join(name: string, color: string, token?: string, look: { hat?: unknown; glasses?: unknown; title?: unknown } = {}): { ok: true; player: Player } | { ok: false; error: string } {
+  join(name: string, color: string, token?: string, look: { hat?: unknown; glasses?: unknown; title?: unknown; eyes?: unknown; mouth?: unknown } = {}): { ok: true; player: Player } | { ok: false; error: string } {
     const cosmetic = (v: unknown, max = 24) => (typeof v === 'string' && /^[\w ' -]{1,40}$/.test(v) ? v.slice(0, max) : null);
-    const wear = { hat: cosmetic(look.hat), glasses: cosmetic(look.glasses), title: cosmetic(look.title) };
+    const wear = { hat: cosmetic(look.hat), glasses: cosmetic(look.glasses), title: cosmetic(look.title), eyes: cosmetic(look.eyes, 12), mouth: cosmetic(look.mouth, 12) };
     this.lastActive = Date.now();
     const back = token ? [...this.players.values()].find((p) => p.token === token) : undefined;
     if (back) {

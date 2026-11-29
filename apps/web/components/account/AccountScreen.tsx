@@ -52,7 +52,7 @@ export function AccountScreen() {
   return (
     <div className="mx-auto max-w-3xl space-y-4 pb-10">
       <section className="clay flex flex-col items-center gap-5 p-6 sm:flex-row" data-elev="2" style={{ borderRadius: 'var(--radius-lg)' }}>
-        <Avatar color={look.color} size={110} mood="happy" hat={look.hat} glasses={look.glasses} />
+        <Avatar color={look.color} size={110} mood="happy" hat={look.hat} glasses={look.glasses} eyes={look.eyes} mouth={look.mouth} />
         <div className="min-w-0 flex-1 text-center sm:text-left">
           <h1 className="truncate text-3xl font-black tracking-tight">{name}</h1>
           {look.title && <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--accent)]">{look.title}</p>}

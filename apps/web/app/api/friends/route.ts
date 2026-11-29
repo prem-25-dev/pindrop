@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import { friends, publicPlayer, users } from '@/lib/server/db';
+import { PASSPORT_RE, friends, publicPlayer, users } from '@/lib/server/db';
 import { currentUser, json, rateLimited, sameOrigin } from '@/lib/server/auth';
 
 export const runtime = 'nodejs';
@@ -17,16 +17,18 @@ export async function GET(req: NextRequest) {
   });
 }
 
-/** send a friend request by handle (if they already asked you, this accepts it) */
+/** send a friend request by @handle or friend code (passport number); if they already asked you, this accepts it */
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return json({ error: 'Bad request' }, 400);
   const me = currentUser(req);
   if (!me) return json({ error: 'Not signed in' }, 401);
   if (rateLimited(req, 'friend-request', 30)) return json({ error: 'Too many requests. Try again later.' }, 429);
   const { handle } = (await req.json().catch(() => ({}))) as { handle?: string };
-  const h = String(handle ?? '').trim().replace(/^@/, '').toLowerCase();
-  const them = h ? users.byHandle(h) : undefined;
-  if (!them) return json({ error: `Nobody has the handle @${h || '…'}` }, 404);
+  const raw = String(handle ?? '').trim().replace(/^@/, '');
+  const code = raw.toUpperCase().replace(/\s+/g, '');
+  const byCode = PASSPORT_RE.test(code);
+  const them = !raw ? undefined : byCode ? users.byPassport(code) : users.byHandle(raw.toLowerCase());
+  if (!them) return json({ error: byCode ? `No passport with the code ${code}` : `Nobody has the handle @${raw.toLowerCase() || '…'}` }, 404);
   if (them.id === me.id) return json({ error: 'That is you' }, 400);
   const f = friends.get(me.id, them.id);
   if (f?.status === 'accepted') return json({ ok: true, status: 'friends' });

@@ -59,7 +59,7 @@ export function PartyHome({ initialCode = '' }: { initialCode?: string }) {
         </div>
       </section>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
         <motion.section className="clay flex flex-col p-5 sm:p-6" data-elev="2" style={{ borderRadius: 'var(--radius-lg)' }} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <ClayIcon name="party" size={52} />
           <h2 className="mt-3 text-xl font-black">Host a room</h2>
