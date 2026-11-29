@@ -6,15 +6,11 @@ services:
       dockerfile: deploy/web.Dockerfile
       args:
         NEXT_PUBLIC_SITE_URL: ${SITE_URL:-http://localhost:3000}
-        # empty: the browser reaches the party server on the same domain under /socket.io
-        NEXT_PUBLIC_REALTIME_URL: ${REALTIME_URL:-}
     restart: unless-stopped
     environment:
-      # also listed here (not only as build args) so Coolify sees them and passes them to the build
+      # also listed here (not only as a build arg) so Coolify sees it and passes it to the build
       SITE_URL: ${SITE_URL:-http://localhost:3000}
-      REALTIME_URL: ${REALTIME_URL:-}
       NEXT_PUBLIC_SITE_URL: ${SITE_URL:-http://localhost:3000}
-      NEXT_PUBLIC_REALTIME_URL: ${REALTIME_URL:-}
       # signs the login cookie: 32+ random characters (openssl rand -hex 32)
       AUTH_SECRET: ${AUTH_SECRET:-}
       # Google sign-in switches on when both are set
@@ -33,6 +29,7 @@ services:
     expose:
       - "3000"
 
+  # Party Rooms. It needs no domain: the web service passes /socket.io through to it (next.config.ts)
   realtime:
     build:
       context: .

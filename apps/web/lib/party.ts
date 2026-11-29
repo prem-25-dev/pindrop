@@ -15,9 +15,12 @@ const wearing = () => {
  * The server decides everything; this only sends what the player did.
  */
 
-/** where the realtime server lives: an explicit URL, port 4000 next to the dev server, or this origin behind the proxy */
+/**
+ * Where the party server is: in development it runs on port 4000 next to the dev server; in
+ * production the site itself passes /socket.io through to it (see next.config.ts), so the browser
+ * always connects to the address it is already on. Nothing to configure.
+ */
 function realtimeUrl() {
-  if (process.env.NEXT_PUBLIC_REALTIME_URL) return process.env.NEXT_PUBLIC_REALTIME_URL;
   if (process.env.NODE_ENV === 'development') return `${location.protocol}//${location.hostname}:4000`;
   return location.origin;
 }

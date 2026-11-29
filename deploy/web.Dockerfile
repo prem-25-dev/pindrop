@@ -14,10 +14,10 @@ RUN npm ci
 
 FROM deps AS build
 COPY . .
-# public address of the site (canonical links, sitemap) and of the party server
+# public address of the site (canonical links, sitemap). Party Rooms need no address: the site passes
+# /socket.io through to the `realtime` service (next.config.ts)
 ARG NEXT_PUBLIC_SITE_URL=http://localhost:3000
-ARG NEXT_PUBLIC_REALTIME_URL=
-ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_REALTIME_URL=$NEXT_PUBLIC_REALTIME_URL
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 # flags and country data are generated from packages/data/raw, then the app is built
 RUN npm run data && npm run build -w @pinpoint/web
 
