@@ -13,14 +13,14 @@ export function TabBar({ items, activeId, Link }: { items: DockItem[]; activeId?
         {items.map((it) => {
           const active = it.id === activeId;
           return (
-            <Link key={it.id} href={it.href} aria-label={it.label} aria-current={active ? 'page' : undefined} className="clay-focus relative flex min-w-14 flex-col items-center gap-0.5 rounded-2xl px-1.5 py-1">
+            <Link key={it.id} href={it.href} aria-label={it.label} aria-current={active ? 'page' : undefined} className="clay-focus relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-2xl px-1 py-1">
               {active && (
                 <motion.span layoutId="tab-active" className="clay absolute inset-0 rounded-2xl" data-elev="1" transition={{ type: 'spring', stiffness: 500, damping: 34 }} />
               )}
               <motion.span whileTap={{ scale: 0.85 }} className="relative h-9 w-9 [&>*]:h-full [&>*]:w-full">
                 {it.icon}
               </motion.span>
-              <span className={`relative text-[10px] font-bold ${active ? 'text-[var(--ink)]' : 'text-[var(--ink-3)]'}`}>{it.label}</span>
+              <span className={`relative max-w-full truncate text-[10px] font-bold ${active ? 'text-[var(--ink)]' : 'text-[var(--ink-3)]'}`}>{it.label}</span>
             </Link>
           );
         })}

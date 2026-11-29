@@ -61,3 +61,20 @@ body { overflow-x: clip; }
 /* Below-the-fold sections are laid out and painted only when they come near the screen.
    The clay look (layered soft shadows) is costly to draw, so this keeps the first paint light. */
 .cv-auto { content-visibility: auto; }
+
+/* Name Them All: a country pops when named; a wrong answer shakes the box */
+@keyframes name-all-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+.name-all-pop { animation: name-all-pop 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes name-all-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+.name-all-shake { animation: name-all-shake 0.3s; }
+@media (prefers-reduced-motion: reduce) {
+  .name-all-pop, .name-all-shake { animation: none; }
+}

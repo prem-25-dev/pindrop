@@ -1,6 +1,5 @@
 'use client';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { PALETTES, useTheme } from '@/lib/theme';
 import { useEffect, useRef, useState } from 'react';
@@ -13,18 +12,11 @@ import { initAccount, useAccount } from '@/lib/account';
 import { useLook } from '@/lib/look';
 import { useWallet } from '@/lib/wallet';
 
-const NAV = [
-  { href: '/explore', label: 'Explore' },
-  { href: '/play', label: 'Games' },
-  { href: '/party', label: 'Party' },
-  { href: '/leaderboard', label: 'Leaderboard' },
-  { href: '/shop', label: 'Shop' },
-];
-
-/** a floating clay bar: logo on the left, the main sections in the middle, search and settings on the right */
+/**
+ * A floating clay bar: logo, search in the middle, coins / account / settings on the right.
+ * The sections themselves live in the dock (desktop) and the tab bar (phones), not here too.
+ */
 export function Header() {
-  const path = usePathname();
-  const active = NAV.find((n) => path.startsWith(n.href))?.href;
   return (
     <header className="pointer-events-none fixed inset-x-0 top-0 z-30 px-3 pt-[max(10px,env(safe-area-inset-top))] sm:px-6">
       <div className="clay pointer-events-auto mx-auto flex h-[60px] max-w-6xl items-center justify-between gap-3 rounded-full pl-2.5 pr-2" data-elev="2">
@@ -33,22 +25,15 @@ export function Header() {
           <span className="text-lg font-black tracking-tight">Pinpoint</span>
         </Link>
 
-        {/* the main sections sit on the bar itself; only the current one is raised */}
-        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
-          {NAV.map((n) => {
-            const on = active === n.href;
-            return (
-              <Link key={n.href} href={n.href} aria-current={on ? 'page' : undefined} className="clay-focus relative rounded-full px-4 py-2 text-sm font-extrabold">
-                {on && <motion.span layoutId="nav-on" className="clay absolute inset-0 rounded-full" data-elev="2" transition={{ type: 'spring', stiffness: 420, damping: 32 }} />}
-                <span className={`relative ${on ? 'text-[var(--ink)]' : 'text-[var(--ink-2)] hover:text-[var(--ink)]'}`}>{n.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
+        <div className="hidden min-w-0 flex-1 justify-center md:flex">
+          <SearchButton wide />
+        </div>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <CoinChip />
-          <SearchButton />
+          <span className="md:hidden">
+            <SearchButton />
+          </span>
           <AccountButton />
           <SettingsMenu />
         </div>
@@ -57,20 +42,20 @@ export function Header() {
   );
 }
 
-function SearchButton() {
+function SearchButton({ wide = false }: { wide?: boolean }) {
   const [isMac, setIsMac] = useState(true);
   useEffect(() => setIsMac(/Mac|iPhone|iPad/.test(navigator.platform)), []);
   return (
     <button
       onClick={openPalette}
-      className="clay-focus flex h-10 items-center gap-2 rounded-full pl-3.5 pr-3.5 text-sm font-bold text-[var(--ink-2)] transition-colors hover:bg-[color-mix(in_oklab,var(--ink)_6%,transparent)] hover:text-[var(--ink)] sm:w-40 sm:pr-3"
+      className={`clay-focus flex h-10 items-center gap-2 rounded-full pl-3.5 pr-3.5 text-sm font-bold text-[var(--ink-2)] transition-colors hover:text-[var(--ink)] ${wide ? 'clay-well w-full max-w-md' : 'hover:bg-[color-mix(in_oklab,var(--ink)_6%,transparent)] sm:w-40 sm:pr-3'}`}
       aria-label="Search countries and capitals"
     >
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden>
         <circle cx="11" cy="11" r="7" />
         <path d="m20 20-3.5-3.5" />
       </svg>
-      <span className="hidden sm:inline">Search</span>
+      <span className="hidden sm:inline">{wide ? 'Search countries, capitals, games…' : 'Search'}</span>
       <kbd className="ml-auto hidden font-sans text-[10px] font-bold tracking-wide text-[var(--ink-3)] opacity-60 sm:inline">
         {isMac ? '⌘K' : 'Ctrl K'}
       </kbd>

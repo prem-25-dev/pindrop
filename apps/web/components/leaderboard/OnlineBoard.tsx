@@ -123,9 +123,9 @@ export function OnlineBoard({ scope, game, level, length, period }: { scope: Onl
     return card(
       <>
         <p className="text-xl font-black">Pick your home country</p>
-        <p className="mt-1 max-w-sm text-sm font-bold text-[var(--ink-2)]">Set it on your passport data page and this board shows the best players from there.</p>
-        <Link href="/passport" className="clay-tint tint-accent clay-focus mt-5 rounded-full px-6 py-3 font-black">
-          Open your passport
+        <p className="mt-1 max-w-sm text-sm font-bold text-[var(--ink-2)]">Add it to your profile and this board shows the best players from there.</p>
+        <Link href="/welcome" className="clay-tint tint-accent clay-focus mt-5 rounded-full px-6 py-3 font-black">
+          Edit your profile
         </Link>
       </>,
     );
@@ -152,7 +152,7 @@ export function OnlineBoard({ scope, game, level, length, period }: { scope: Onl
     );
   }
 
-  const meOnPage = board.me && board.rows.some((r) => r.player.id === board.me!.player.id);
+  const meOnPage = board.me && board.rows.slice(0, 25).some((r) => r.player.id === board.me!.player.id);
   return (
     <div>
       <p className="mb-2 px-1 text-xs font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
@@ -161,7 +161,7 @@ export function OnlineBoard({ scope, game, level, length, period }: { scope: Onl
         {board.me ? ` · you are #${board.me.rank}` : ''}
       </p>
       <ol className="space-y-2">
-        {board.rows.map((r, i) => (
+        {board.rows.slice(0, 25).map((r, i) => (
           <PlayerRow key={r.player.id} r={r} me={r.player.id === me?.id} i={i} />
         ))}
       </ol>
