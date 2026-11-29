@@ -14,7 +14,9 @@ export interface AiTurn {
   text: string;
 }
 
-export type AiResult = { ok: true; onTopic: boolean; reply: string } | { ok: false; error: 'off' | 'timeout' | 'busy' | 'blocked' | 'failed' };
+export type AiResult =
+  | { ok: true; onTopic: boolean; reply: string }
+  | { ok: false; error: 'off' | 'timeout' | 'busy' | 'blocked' | 'failed'; /** what Google said, e.g. "403 API_KEY_INVALID" */ detail?: string };
 
 export interface AiConfig {
   key: string | undefined;
@@ -30,8 +32,6 @@ export function aiFromEnv(env: Record<string, string | undefined>): AiConfig {
 }
 
 export const DEFAULT_MODEL = 'gemini-flash-latest';
-/** tried once if the chosen model is not found */
-const FALLBACK_MODEL = 'gemini-flash-lite-latest';
 
 export const MAX_QUESTION = 300;
 export const OFF_TOPIC_REPLY = 'I can only chat about countries, flags, maps and places, and about playing Pinpoint. Try asking me about a country!';
@@ -103,59 +103,109 @@ export interface AskOptions {
 /** one Gemini call with a structured on-topic verdict; never throws */
 export async function askGemini(cfg: AiConfig, o: AskOptions): Promise<AiResult> {
   if (!cfg.key) return { ok: false, error: 'off' };
-  const first = await call(cfg, cfg.model ?? DEFAULT_MODEL, o);
-  // a model id that does not exist (renamed or retired): try the fallback once
-  if (first === 404 && !cfg.model) return asResult(await call(cfg, FALLBACK_MODEL, o));
-  return asResult(first);
+  let model = cfg.model ?? chosenModel ?? DEFAULT_MODEL;
+  let r = await call(cfg, model, o, true);
+  // the model id does not exist (renamed or retired): ask Google which models this key can use
+  if (r.kind === 'http' && (r.status === 404 || (r.status === 400 && /model/i.test(r.message)))) {
+    const found = await discoverModel(cfg);
+    if (found && found !== model) {
+      model = found;
+      r = await call(cfg, model, o, true);
+    }
+  }
+  // some models refuse the structured-reply settings: ask for the same JSON in plain words instead
+  if (r.kind === 'http' && r.status === 400) r = await call(cfg, model, o, false);
+  if (r.kind === 'ok') {
+    if (!cfg.model) chosenModel = model;
+    return r.result;
+  }
+  if (r.kind === 'fail') return r.result;
+  lastProblem = `${r.status} ${r.reason}`.trim();
+  return { ok: false, error: r.status === 429 ? 'busy' : 'failed', detail: lastProblem };
 }
 
-function asResult(r: AiResult | number): AiResult {
-  return typeof r === 'number' ? { ok: false, error: r === 429 ? 'busy' : 'failed' } : r;
+/** the model that worked last (so a fallback is only looked for once) */
+let chosenModel: string | null = null;
+/** the last thing Google refused, e.g. "403 API_KEY_INVALID": shown by the status check */
+let lastProblem: string | null = null;
+export const aiStatus = () => ({ model: chosenModel, lastProblem });
+
+/** the newest Flash model this key may call (prefers plain Flash over Lite, skips image/audio/preview variants) */
+async function discoverModel(cfg: AiConfig): Promise<string | null> {
+  try {
+    const res = await fetch(`${baseOf(cfg)}/v1beta/models?pageSize=200`, { headers: { 'x-goog-api-key': cfg.key! }, signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { models?: { name: string; supportedGenerationMethods?: string[] }[] };
+    const names = (data.models ?? [])
+      .filter((m) => m.supportedGenerationMethods?.includes('generateContent'))
+      .map((m) => m.name.replace(/^models\//, ''))
+      .filter((n) => /flash/.test(n) && !/image|audio|tts|live|thinking|exp|embed|preview/.test(n));
+    const version = (n: string) => Number(/(\d+(?:\.\d+)?)/.exec(n)?.[1] ?? 0);
+    names.sort((a, b) => version(b) - version(a) || Number(/lite/.test(a)) - Number(/lite/.test(b)) || a.length - b.length);
+    return names[0] ?? null;
+  } catch {
+    return null;
+  }
 }
 
-async function call(cfg: AiConfig, model: string, o: AskOptions): Promise<AiResult | number> {
-  const base = (cfg.baseUrl ?? 'https://generativelanguage.googleapis.com').replace(/\/$/, '');
+const baseOf = (cfg: AiConfig) => (cfg.baseUrl ?? 'https://generativelanguage.googleapis.com').replace(/\/$/, '');
+
+type CallResult = { kind: 'ok'; result: AiResult } | { kind: 'fail'; result: AiResult } | { kind: 'http'; status: number; reason: string; message: string };
+
+async function call(cfg: AiConfig, model: string, o: AskOptions, structured: boolean): Promise<CallResult> {
+  const system = structured ? o.system : `${o.system}\n\nAlways answer with only a JSON object: {"on_topic": true or false, "reply": "your reply"}.`;
   const body = {
-    systemInstruction: { parts: [{ text: o.system }] },
+    systemInstruction: { parts: [{ text: system }] },
     contents: o.turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
     generationConfig: {
       temperature: o.temperature ?? 0.6,
       // room for the model's own thinking as well as the short reply
       maxOutputTokens: 2048,
-      responseMimeType: 'application/json',
-      responseSchema: SCHEMA,
+      ...(structured ? { responseMimeType: 'application/json', responseSchema: SCHEMA } : {}),
     },
   };
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), o.timeoutMs ?? 12_000);
   try {
-    const res = await fetch(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    const res = await fetch(`${baseOf(cfg)}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': cfg.key! },
       body: JSON.stringify(body),
-      signal: ctrl.signal,
+      signal: AbortSignal.timeout(o.timeoutMs ?? 12_000),
     });
     if (!res.ok) {
-      if (res.status !== 404 && res.status !== 429) console.warn(`[ai] Gemini ${model} answered ${res.status}: ${(await res.text().catch(() => '')).slice(0, 300)}`);
-      return res.status;
+      const text = await res.text().catch(() => '');
+      let reason = '';
+      let message = '';
+      try {
+        const e = (JSON.parse(text) as { error?: { status?: string; message?: string; details?: { reason?: string }[] } }).error;
+        reason = e?.details?.find((d) => d.reason)?.reason ?? e?.status ?? '';
+        message = e?.message ?? '';
+      } catch {
+        /* not JSON */
+      }
+      console.warn(`[ai] Gemini ${model} answered ${res.status} ${reason}: ${(message || text).slice(0, 300)}`);
+      return { kind: 'http', status: res.status, reason, message };
     }
     const data = (await res.json()) as {
       promptFeedback?: { blockReason?: string };
       candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[];
     };
-    if (data.promptFeedback?.blockReason) return { ok: false, error: 'blocked' };
+    if (data.promptFeedback?.blockReason) return { kind: 'fail', result: { ok: false, error: 'blocked' } };
     const cand = data.candidates?.[0];
-    if (!cand || cand.finishReason === 'SAFETY' || cand.finishReason === 'PROHIBITED_CONTENT') return { ok: false, error: 'blocked' };
+    if (!cand || cand.finishReason === 'SAFETY' || cand.finishReason === 'PROHIBITED_CONTENT') return { kind: 'fail', result: { ok: false, error: 'blocked' } };
     const raw = (cand.content?.parts ?? []).filter((p) => !p.thought && p.text).map((p) => p.text).join('');
     const parsed = parseVerdict(raw);
-    if (!parsed) return { ok: false, error: 'failed' };
-    return { ok: true, onTopic: parsed.on_topic, reply: tidyReply(parsed.reply, o.maxChars ?? 600) };
+    if (!parsed) {
+      lastProblem = `unreadable reply (${cand.finishReason ?? 'no finish reason'})`;
+      console.warn(`[ai] Gemini ${model} reply was not the expected JSON: ${raw.slice(0, 200)}`);
+      return { kind: 'fail', result: { ok: false, error: 'failed', detail: lastProblem } };
+    }
+    return { kind: 'ok', result: { ok: true, onTopic: parsed.on_topic, reply: tidyReply(parsed.reply, o.maxChars ?? 600) } };
   } catch (e) {
-    if ((e as Error).name === 'AbortError') return { ok: false, error: 'timeout' };
+    const name = (e as Error).name;
+    if (name === 'TimeoutError' || name === 'AbortError') return { kind: 'fail', result: { ok: false, error: 'timeout' } };
+    lastProblem = `network: ${(e as Error).message.slice(0, 80)}`;
     console.warn('[ai] Gemini call failed:', (e as Error).message);
-    return { ok: false, error: 'failed' };
-  } finally {
-    clearTimeout(timer);
+    return { kind: 'fail', result: { ok: false, error: 'failed', detail: lastProblem } };
   }
 }
 
@@ -166,7 +216,9 @@ function parseVerdict(raw: string): { on_topic: boolean; reply: string } | null 
     if (typeof v.reply !== 'string' || !v.reply.trim()) return null;
     return { on_topic: v.on_topic !== false, reply: v.reply };
   } catch {
-    return null;
+    // no JSON at all, but a plain answer: use it (the guard above already screened the question)
+    const plain = raw.trim();
+    return plain && !plain.startsWith('{') ? { on_topic: true, reply: plain } : null;
   }
 }
 

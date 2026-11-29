@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { NextRequest } from 'next/server';
-import { OFF_TOPIC_REPLY, aiFromEnv, askGemini, createLimiter, guardInput, guideInstruction, type AiTurn } from '@pinpoint/game/ai';
+import { OFF_TOPIC_REPLY, aiFromEnv, aiStatus, askGemini, createLimiter, guardInput, guideInstruction, type AiTurn } from '@pinpoint/game/ai';
 import { currentUser, json, sameOrigin } from '@/lib/server/auth';
 import { serverCountries } from '@/lib/serverData';
 
@@ -64,9 +64,12 @@ function contextFor(code: string): { name: string; text: string } | null {
 
 const ip = (req: NextRequest) => (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || req.headers.get('x-real-ip') || 'local';
 
-/** is the guide switched on? (the page hides the chat when it is not) */
+/**
+ * Is the guide switched on? (the page hides the chat when it is not.) Also says which model answered
+ * last and what Google last refused (a status and reason such as "403 API_KEY_INVALID", never the key).
+ */
 export async function GET() {
-  return json({ on: !!aiFromEnv(process.env).key });
+  return json({ on: !!aiFromEnv(process.env).key, ...aiStatus() });
 }
 
 export async function POST(req: NextRequest) {
@@ -108,8 +111,9 @@ export async function POST(req: NextRequest) {
       r.error === 'busy' ? 'Lots of people are asking right now. Try again in a minute.'
       : r.error === 'blocked' ? OFF_TOPIC_REPLY
       : r.error === 'timeout' ? 'That took too long. Try asking again.'
-      : 'The guide could not answer just now. Try again.';
-    return r.error === 'blocked' ? json({ reply: msg, onTopic: false }) : json({ error: msg }, 502);
+      : 'Pip could not answer just now. Try again in a moment.';
+    // 200 with the message: a 502 would be swapped for Cloudflare's own error page
+    return r.error === 'blocked' ? json({ reply: msg, onTopic: false }) : json({ error: msg, code: r.detail ?? r.error });
   }
   return json({ reply: r.onTopic ? r.reply : OFF_TOPIC_REPLY, onTopic: r.onTopic });
 }

@@ -36,9 +36,9 @@ test('createLimiter: gap, hourly and daily caps', () => {
 
 function fakeFetch(handler: (url: string, body: any) => { status: number; json?: unknown }) {
   const calls: { url: string; body: any; key: string | null }[] = [];
-  globalThis.fetch = (async (url: string, init: RequestInit) => {
-    const body = JSON.parse(String(init.body));
-    calls.push({ url, body, key: new Headers(init.headers).get('x-goog-api-key') });
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    const body = init?.body ? JSON.parse(String(init.body)) : null;
+    calls.push({ url, body, key: new Headers(init?.headers).get('x-goog-api-key') });
     const r = handler(url, body);
     return new Response(JSON.stringify(r.json ?? {}), { status: r.status });
   }) as typeof fetch;
@@ -64,12 +64,31 @@ test('askGemini: off topic, blocked, missing model, quota and no key', async () 
   fakeFetch(() => ({ status: 200, json: { promptFeedback: { blockReason: 'SAFETY' } } }));
   assert.deepEqual(await askGemini({ key: 'k' }, { system: 'S', turns: [{ role: 'user', text: 'x' }] }), { ok: false, error: 'blocked' });
 
-  const calls = fakeFetch((url) => (url.includes('flash-latest') ? { status: 404 } : answer({ on_topic: true, reply: 'ok' })));
+  // the default model is gone: the key's model list is asked for the newest plain Flash model
+  const calls = fakeFetch((url) => {
+    if (url.includes('/models?')) return { status: 200, json: { models: [
+      { name: 'models/gemini-9.1-flash-image', supportedGenerationMethods: ['generateContent'] },
+      { name: 'models/gemini-9.0-flash-lite', supportedGenerationMethods: ['generateContent'] },
+      { name: 'models/gemini-9.0-flash', supportedGenerationMethods: ['generateContent'] },
+      { name: 'models/gemini-8.5-flash', supportedGenerationMethods: ['generateContent'] },
+      { name: 'models/text-embedding-9', supportedGenerationMethods: ['embedContent'] },
+    ] } };
+    return url.includes('gemini-9.0-flash:') ? answer({ on_topic: true, reply: 'ok' }) : { status: 404, json: { error: { status: 'NOT_FOUND', message: 'model not found' } } };
+  });
   assert.deepEqual(await askGemini({ key: 'k' }, { system: 'S', turns: [{ role: 'user', text: 'x' }] }), { ok: true, onTopic: true, reply: 'ok' });
-  assert.match(calls[1].url, /gemini-flash-lite-latest/);
+  assert.match(calls[2].url, /gemini-9\.0-flash:generateContent/);
+
+  // structured replies refused (400): the same question again, asking for JSON in words
+  const plain = fakeFetch((_u, body) => (body?.generationConfig?.responseSchema ? { status: 400, json: { error: { status: 'INVALID_ARGUMENT', message: 'responseSchema is not supported' } } } : answer({ on_topic: true, reply: 'fine' })));
+  assert.deepEqual(await askGemini({ key: 'k', model: 'm' }, { system: 'S', turns: [{ role: 'user', text: 'x' }] }), { ok: true, onTopic: true, reply: 'fine' });
+  assert.ok(plain[1].body.systemInstruction.parts[0].text.includes('JSON object'));
+
+  // a bad key: the reason comes back for the status check
+  fakeFetch(() => ({ status: 400, json: { error: { status: 'INVALID_ARGUMENT', message: 'API key not valid', details: [{ reason: 'API_KEY_INVALID' }] } } }));
+  assert.deepEqual(await askGemini({ key: 'bad', model: 'm' }, { system: 'S', turns: [{ role: 'user', text: 'x' }] }), { ok: false, error: 'failed', detail: '400 API_KEY_INVALID' });
 
   fakeFetch(() => ({ status: 429 }));
-  assert.deepEqual(await askGemini({ key: 'k' }, { system: 'S', turns: [{ role: 'user', text: 'x' }] }), { ok: false, error: 'busy' });
+  assert.deepEqual(await askGemini({ key: 'k', model: 'm' }, { system: 'S', turns: [{ role: 'user', text: 'x' }] }), { ok: false, error: 'busy', detail: '429' });
 
   assert.deepEqual(await askGemini({ key: undefined }, { system: 'S', turns: [] }), { ok: false, error: 'off' });
 });
